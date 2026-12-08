@@ -119,6 +119,106 @@ def test_t1_mask_and_t0_empty():
     assert y0.shape == (2, 0, 4, 64)
     assert mx.array_equal(s0, state).item() is True
 
+    yb0, sb0 = kernels.gated_delta_kda(q[:0], k[:0], v[:0], g[:0], beta[:0], state[:0])
+    assert yb0.shape == (0, 1, 4, 64)
+    assert sb0.shape == (0, 4, 64, 128)
+
+    yd0, sd0 = kernels.gated_delta_kda(q, k, v[..., :0], g, beta, state[:, :, :0, :])
+    assert yd0.shape == (2, 1, 4, 0)
+    assert sd0.shape == (2, 4, 0, 128)
+
+
+def test_float32_beta_precision_preserved_and_cache_safe():
+    """Passing float32 beta with bfloat16 q/k/v must not truncate beta to bfloat16."""
+    p = dict(B=2, T=64, Hk=2, Hv=8, Dk=128, Dv=128, dtype="bfloat16", vector_gate=True)
+    q, k, v, g, beta_bf16, state, _ = baseline.make_inputs(p, 1337)
+    beta_f32 = mx.sigmoid(mx.random.normal(beta_bf16.shape, key=mx.random.key(555)).astype(mx.float32))
+    mx.eval(beta_f32)
+
+    yc, sc = kernels.gated_delta_kda(q, k, v, g, beta_f32, state)
+    yb, sb = baseline.baseline_gated_delta(q, k, v, g, beta_f32, state)
+    yr, sr = baseline.reference_gated_delta(q, k, v, g, beta_f32, state)
+    _check_close(yc, sc, yr, sr, "bfloat16", s_atol=1e-5)
+    mx.eval(sc, sb)
+    assert float(mx.abs(sc.astype(mx.float32) - sb.astype(mx.float32)).max().item()) < 1e-5
+
+    # Switching back to bfloat16 beta on the same cached dispatch plan stays exact.
+    yc2, sc2 = kernels.gated_delta_kda(q, k, v, g, beta_bf16, state)
+    yr2, sr2 = baseline.reference_gated_delta(q, k, v, g, beta_bf16, state)
+    _check_close(yc2, sc2, yr2, sr2, "bfloat16")
+
+
+def test_unaligned_element_offset_views():
+    """Packed vector loads must handle contiguous slices starting at odd element offsets."""
+    p = dict(B=1, T=8, Hk=2, Hv=4, Dk=128, Dv=64, dtype="bfloat16", vector_gate=True)
+    ins = baseline.make_inputs(p, 2026)
+    yr, sr = baseline.reference_gated_delta(*ins)
+    for offset in (1, 3):
+        shifted = []
+        for x in ins:
+            if x is None:
+                shifted.append(None)
+                continue
+            flat = x.reshape(-1)
+            pad = mx.full((offset,), 7.0 if x.dtype != mx.bool_ else False, dtype=x.dtype)
+            buf = mx.concatenate([pad, flat, pad])
+            mx.eval(buf)
+            shifted.append(buf[offset : offset + flat.size].reshape(x.shape))
+        y, s = kernels.gated_delta_kda(*shifted)
+        _check_close(y, s, yr, sr, "bfloat16")
+
+
+def test_upstream_patch_applies_and_runs_cleanly(tmp_path):
+    """upstream_mlx_lm.patch must apply with --fuzz=0 and match unpatched mlx-lm."""
+    import importlib.util
+    import shutil
+    import subprocess
+    import mlx_lm.models.gated_delta as upstream_gd
+
+    target = tmp_path / "mlx_lm" / "models"
+    target.mkdir(parents=True)
+    dst = target / "gated_delta.py"
+    shutil.copy2(Path(upstream_gd.__file__), dst)
+
+    proc = subprocess.run(
+        ["patch", "-p1", "--fuzz=0", "-i", str(HERE / "upstream_mlx_lm.patch")],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr + proc.stdout
+
+    spec = importlib.util.spec_from_file_location("patched_mlx_lm_gdn", str(dst))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    for p in (
+        dict(B=1, T=16, Hk=4, Hv=16, Dk=128, Dv=128, dtype="bfloat16", vector_gate=False, masked=False),
+        dict(B=1, T=32, Hk=4, Hv=16, Dk=128, Dv=128, dtype="bfloat16", vector_gate=True, masked=False),
+        dict(B=2, T=19, Hk=2, Hv=4, Dk=128, Dv=100, dtype="bfloat16", vector_gate=True, masked=True),
+    ):
+        ins = baseline.make_inputs(p, 888)
+        yp, sp = mod.gated_delta_kernel(*ins)
+        yo, so = upstream_gd.gated_delta_kernel(*ins)
+        mx.eval(yp, sp, yo, so)
+        assert float(mx.abs(yp.astype(mx.float32) - yo.astype(mx.float32)).max().item()) < 2e-3
+        assert float(mx.abs(sp.astype(mx.float32) - so.astype(mx.float32)).max().item()) < 1e-4
+
+    # float32 beta parity and T=0 empty sequence safety on patched module.
+    q, k, v, g, b_bf, st, _ = baseline.make_inputs(
+        dict(B=1, T=32, Hk=2, Hv=4, Dk=128, Dv=64, dtype="bfloat16", vector_gate=True), 1337
+    )
+    b_f32 = mx.sigmoid(mx.random.normal(b_bf.shape, key=mx.random.key(555)).astype(mx.float32))
+    yp_b, sp_b = mod.gated_delta_kernel(q, k, v, g, b_f32, st)
+    yo_b, so_b = upstream_gd.gated_delta_kernel(q, k, v, g, b_f32, st)
+    mx.eval(yp_b, sp_b, yo_b, so_b)
+    assert float(mx.abs(sp_b.astype(mx.float32) - so_b.astype(mx.float32)).max().item()) < 1e-5
+
+    yp0, sp0 = mod.gated_delta_kernel(q[:, :0], k[:, :0], v[:, :0], g[:, :0], b_bf[:, :0], st)
+    mx.eval(yp0, sp0)
+    assert yp0.shape == (1, 0, 4, 64)
+    assert mx.array_equal(sp0, st).item() is True
+
 
 def test_strided_and_transposed_views():
     p = dict(B=2, T=17, Hk=2, Hv=8, Dk=128, Dv=96, dtype="bfloat16", vector_gate=True, masked=True)

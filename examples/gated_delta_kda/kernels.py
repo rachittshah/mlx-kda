@@ -532,8 +532,8 @@ def gated_delta_kda(
         raise ValueError(f"Hv={Hv} must be a multiple of Hk={Hk}")
     if g.ndim not in (3, 4):
         raise ValueError(f"Unsupported gating shape {g.shape}")
-    if T == 0:
-        return mx.zeros((B, 0, Hv, Dv), dtype=q.dtype), state
+    if B == 0 or T == 0 or Dv == 0:
+        return mx.zeros((B, T, Hv, Dv), dtype=q.dtype), state
 
     if (
         not _HAS_METAL
@@ -549,8 +549,8 @@ def gated_delta_kda(
         k = k.astype(in_dtype)
     if v.dtype != in_dtype:
         v = v.astype(in_dtype)
-    if beta.dtype != in_dtype:
-        beta = beta.astype(in_dtype)
+    if _tag(beta.dtype) is None:
+        beta = beta.astype(mx.float32)
     if mask is not None and mask.dtype != mx.bool_:
         mask = mask.astype(mx.bool_)
 

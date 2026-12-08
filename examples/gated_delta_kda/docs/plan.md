@@ -12,12 +12,12 @@ Every vector-gated call (`g: [B, T, Hv, Dk]`, as in Kimi Delta Attention), every
 2. **Redundant `q, k, g` loads:** Every one of the `Dv` SIMD-groups reloads the full `q[t, hk, 0..Dk-1]`, `k[t, hk, 0..Dk-1]`, and vector gate `g[t, hv, 0..Dk-1]` from device/cache memory on every token step.
    For `prefill_t256` (`B=1, T=256, Hk=4, Hv=16, Dk=128, Dv=128`, `bfloat16` q/k, `float32` g):
    - True algorithmic bytes per token across 16 heads (reading `q, k` 4-to-16 GQA and `g` once per head):
-     `q,k = 2 * 4 * 128 * 2 = 2.0 KB`, `g = 16 * 128 * 4 = 8.0 KB`, `v,y = 2 * 16 * 128 * 2 = 8.0 KB` -> **18.0 KB/token** (`4.5 MB` across `256` tokens + `2.0 MB` state R/W = **6.5 MB total**).
+     `q,k = 2 * 4 * 128 * 2 = 2.0 KiB`, `g = 16 * 128 * 4 = 8.0 KiB`, `v,y = 2 * 16 * 128 * 2 = 8.0 KiB` -> **18.0 KiB/token** (`4.5 MiB` across `256` tokens + `2.0 MiB` state R/W = **6.5 MiB / 6.82 MB total**).
    - Stock fallback bytes requested per token across `Dv = 128` SIMD-groups:
      Each head reloads `q (256B) + k (256B) + g (512B) = 1024 B` **128 times**, requesting `16 * 128 * 1024 B = 2.0 MB/token`, or **512 MB** across `256` tokens (113x amplification of `q, k, g` traffic).
 3. **Reduction overhead & scalar loads:** Each token step runs two full 32-lane `simd_sum` calls (5 butterfly stages each) per single `Dv` row, while loading `state`, `q`, `k`, and `g` element-by-element in scalar `for (int i = 0; i < n_per_t; ++i)` loops instead of 4-wide `float4` / `packed_bfloat4` loads.
 4. **Arithmetic intensity vs M4 Max roofline (32-core GPU, 36 MB SLC, 410 GB/s AC peak, 14.7 TFLOP/s FP32):**
-   - `decode_b4_t1` (`B=4, T=1, Hv=32, Dk=128, Dv=128`): `16.9 MB` algorithmic bytes (`16.0 MB` state R/W + `0.9 MB` activations) vs `14.7 MFLOPs` -> `AI = 0.87 FLOP/byte` (deeply memory-bandwidth bound; 16 MB state R/W sets a hard ~39 us AC / ~52-65 us low-power DRAM floor).
+   - `decode_b4_t1` (`B=4, T=1, Hv=32, Dk=128, Dv=128`): `16.92 MB` (`16.14 MiB`) algorithmic bytes (`16.78 MB` state R/W + `0.15 MB` activations) vs `14.7 MFLOPs` -> `AI = 0.87 FLOP/byte` (deeply memory-bandwidth bound; 16.78 MB state R/W sets a hard ~41 us AC / ~52-65 us low-power DRAM floor).
    - `prefill_t256` (`B=1, T=256, Hv=16, Dk=128, Dv=128`): `6.8 MB` algorithmic bytes vs `470.8 MFLOPs` -> `AI = 69.0 FLOP/byte`, yet the recurrence across `t = 0..255` is strictly sequential per `(b, hv, dv)` row (`256` serial dependent steps). Latency on the serial chain (device loads + two 5-level reductions per step) dominates wall time.
 
 ## 2. Ranked Candidate Hypotheses

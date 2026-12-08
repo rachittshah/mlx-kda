@@ -109,6 +109,11 @@ def compare(
                 for n in names:
                     k = int(per_sample / max(probes[n], 1e-7))
                     ks[n] = max(4, min(k, max_calls, cap))
+                # Share one batch size k across all compared implementations so
+                # Metal dispatch amortization is strictly identical.
+                shared_k = min(ks.values())
+                for n in names:
+                    ks[n] = shared_k
             # ~50 ms spin so the GPU clock is up before the first sample.
             _run(fns[names[0]], ring, 0, max(4, ks[names[0]] // 2))
             for _ in range(rounds):
@@ -147,7 +152,8 @@ def _power_state() -> str:
         batt = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=2).stdout
         pm = subprocess.run(["pmset", "-g"], capture_output=True, text=True, timeout=2).stdout
         src = "Battery" if "Battery Power" in batt else "AC"
-        lp = "/lowpower" if "lowpowermode         1" in pm else ""
+        low_power = ("lowpowermode         1" in pm) or ("powermode            1" in pm)
+        lp = "/lowpower" if low_power else ""
         return f"{src}{lp}"
     except Exception:
         return "unknown"

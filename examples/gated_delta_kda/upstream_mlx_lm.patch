@@ -1,9 +1,11 @@
 --- a/mlx_lm/models/gated_delta.py
 +++ b/mlx_lm/models/gated_delta.py
-@@ -371,6 +371,217 @@
+@@ -369,7 +369,218 @@
+         output_names=["y", "state_out"],
+         source=source,
      )
- 
- 
++
++
 +from functools import lru_cache as _lru_cache
 +
 +_KDA_DTYPE_TAGS = ((mx.float32, "f32"), (mx.float16, "f16"), (mx.bfloat16, "bf16"))
@@ -199,7 +201,7 @@
 +            add(_kda_store4(f"so{r} + {4 * c}", st_tag, f"s{r}_{c}"))
 +        if pad:
 +            add("}")
-+
+ 
 +    inputs = ["q", "k", "v", "g", "beta", "state_in", "T"]
 +    if has_mask:
 +        inputs.append("mask")
@@ -214,25 +216,29 @@
 +        output_names=["y", "state_out"],
 +        source="\n".join("        " + ln for ln in lines),
 +    )
-+
+ 
  _gated_delta_kernel = _make_gated_delta_kernel(has_mask=False, vectorized=False)
  _gated_delta_kernel_masked = _make_gated_delta_kernel(has_mask=True, vectorized=False)
- _gated_delta_kernel_vec = _make_gated_delta_kernel(has_mask=False, vectorized=True)
-@@ -455,11 +666,43 @@
+@@ -453,6 +664,18 @@
+         and Dv % 8 == 0
+         and g.dtype == mx.float32
          and state.dtype == mx.float32
-     )
- 
++    )
++
 +    in_tag, g_tag, st_tag = _kda_tag(input_type), _kda_tag(g.dtype), _kda_tag(state_type)
 +    kda_eligible = (
 +        allow_packed
 +        and _ENABLE_GDN_PACKED
++        and B > 0
++        and T > 0
++        and Dv > 0
 +        and Dk >= 16
 +        and Dk % 4 == 0
 +        and None not in (in_tag, g_tag, st_tag)
-+    )
-+
+     )
+ 
      if packed_eligible and allow_packed and _ENABLE_GDN_PACKED:
-         kernel = _gated_delta_kernel_packed
+@@ -460,6 +683,29 @@
          inputs = [q, k, v, g, beta, state, T]
          grid = (32, Dv // 8, B * Hv)
          threadgroup = (32, 2, 1)
@@ -246,8 +252,8 @@
 +            k = k.astype(input_type)
 +        if v.dtype != input_type:
 +            v = v.astype(input_type)
-+        if beta.dtype != input_type:
-+            beta = beta.astype(input_type)
++        if _kda_tag(beta.dtype) is None:
++            beta = beta.astype(mx.float32)
 +        if mask is not None and mask.dtype != mx.bool_:
 +            mask = mask.astype(mx.bool_)
 +        kernel = _make_gated_delta_kda_kernel(

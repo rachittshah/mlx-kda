@@ -2,7 +2,7 @@
 
 Register-tiled Apple Metal replacement for the generic fallback in `mlx_lm/models/gated_delta.py` (`ml-explore/mlx-lm 0.32.2`, MLX `0.32.5`).
 
-In `mlx-lm 0.32.2`, Apple's packed kernel only handles unmasked scalar gates at `Dk == 128`. Every vector-gated workload (`g: [B, T, Hv, Dk]`, used in `Kimi-Linear` and KDA architectures), every padded sequence (`mask: [B, T]`), and every non-128 `Dk` (`Qwen3.5` / custom head dims) falls back to `_make_gated_delta_kernel`, which:
+In `mlx-lm 0.32.2`, Apple's packed kernel only handles unmasked scalar gates at `Dk == 128`. Every vector-gated workload (`g: [B, T, Hv, Dk]`, used in `Kimi-Linear` and KDA architectures), every padded sequence (`mask: [B, T]`), and every non-128 `Dk` (`Qwen3.5`, `kev-9b`, and custom head dims) falls back to `_make_gated_delta_kernel`, which:
 
 1. Launches one 32-lane SIMD-group per single `(b, hv, dv_idx)` value row (`128` separate SIMD-groups per head for `Dv = 128`).
 2. Reloads `q[t, hk, 0..Dk-1]`, `k[t, hk, 0..Dk-1]`, and vector gate `g[t, hv, 0..Dk-1]` from memory `Dv` times per step (`113x` traffic amplification at `T=256`).
@@ -30,7 +30,7 @@ Measured on December 8, 2026 in `benchmark.csv` under `mlx_kda.lock.gpu_benchmar
 | `holdout_dv100_odd` | `1, 19, 2/4, 128, 100` (`bf16`, mask) | 7.70 | 6.06 | **1.27x** | 7.60 | 7.87 | 0.97x | 192.1 |
 | `holdout_dk256_gqa8` | `2, 16, 1/8, 256, 96` (`fp16`) | 60.43 | 34.99 | **1.73x** | 39.00 | 23.85 | **1.64x** | 192.0 |
 
-Why `decode_b4_t1` saturates near 1.06x-1.08x: it reads 8 MB and writes 8 MB of float32 state (`16.9 MB` algorithmic bytes total) for a single token step, hitting the unified memory bandwidth wall of the M4 Max.
+Why `decode_b4_t1` saturates near 1.06x-1.08x: it reads 8.39 MB and writes 8.39 MB of float32 state (`16.92 MB` algorithmic bytes total) for a single token step, hitting the unified memory bandwidth wall of the M4 Max. On prefill workloads (`prefill_t64`, `prefill_t256`, `holdout_dk256_gqa8`), stock warm runs slower than stock cold because pipelining many calls on the same input addresses amplifies cache-bank contention across stock's `128x` redundant `q/k/g` reads, whereas `gated_delta_kda` stays faster warm than cold.
 
 ## What Else Was Tested (`candidates.jsonl`)
 
