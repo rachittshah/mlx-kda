@@ -1,0 +1,8 @@
+workload,is_holdout,B,T,Hk,Hv,Dk,Dv,dtype,masked,warm_base_us,warm_cand_us,warm_speedup,cold_base_us,cold_cand_us,cold_speedup,cold_ring_mb,cand_tile,power_state
+decode_b1_t1,False,1,1,4,16,128,128,bfloat16,False,11.700,7.400,1.581,13.090,11.616,1.127,192.6,LPR16_RPL4_SGT4,Battery
+decode_b4_t1,False,4,1,8,32,128,128,bfloat16,False,33.785,31.232,1.082,68.955,65.004,1.061,194.6,LPR16_RPL4_SGT4,Battery
+prefill_t64,False,1,64,4,16,128,128,bfloat16,False,133.204,49.994,2.664,110.438,51.429,2.147,193.3,LPR16_RPL4_SGT4,Battery
+prefill_t256,False,1,256,4,16,128,128,bfloat16,False,517.989,169.846,3.050,388.658,181.236,2.144,193.8,LPR16_RPL4_SGT4,Battery
+holdout_dk64_t37_masked,True,2,37,2,8,64,64,bfloat16,True,24.101,6.013,4.008,19.587,7.081,2.766,192.1,LPR8_RPL4_SGT2,Battery
+holdout_dv100_odd,True,1,19,2,4,128,100,bfloat16,True,7.698,6.064,1.270,7.596,7.874,0.965,192.1,LPR16_RPL4_SGT1,Battery
+holdout_dk256_gqa8,True,2,16,1,8,256,96,float16,False,60.426,34.990,1.727,39.003,23.847,1.636,192.0,LPR32_RPL4_SGT4,Battery
