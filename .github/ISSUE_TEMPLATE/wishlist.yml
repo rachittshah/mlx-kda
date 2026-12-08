@@ -1,0 +1,130 @@
+name: Apple Silicon kernel wishlist
+description: Ask for a faster MLX kernel on M1 to M5. Give us the chip, the model, the shape and a baseline we can run.
+title: "[wishlist] <kernel> on <chip>"
+labels: ["wishlist"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form records a request for an optimized MLX or Metal kernel on Apple Silicon. A good request has a shape we can reproduce and a baseline that runs in a few seconds, so an agent can start the loop in `prompts/basic-flow.md` without guessing. If you have already written a task directory, open a pull request with the wishlist template instead.
+
+  - type: input
+    id: kernel
+    attributes:
+      label: Kernel or operation
+      description: The function you want faster, with where it lives.
+      placeholder: "gated_delta_update in mlx_lm/models/gated_delta.py"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: chip
+    attributes:
+      label: Chip family
+      options:
+        - M1
+        - M1 Pro
+        - M1 Max
+        - M1 Ultra
+        - M2
+        - M2 Pro
+        - M2 Max
+        - M2 Ultra
+        - M3
+        - M3 Pro
+        - M3 Max
+        - M3 Ultra
+        - M4
+        - M4 Pro
+        - M4 Max
+        - M5
+        - M5 Pro
+        - M5 Max
+        - Other or several
+    validations:
+      required: true
+
+  - type: input
+    id: sku
+    attributes:
+      label: GPU core count and memory
+      description: The binned SKUs differ a lot (a 32-core M4 Max has 410 GB/s, the 40-core part has 546 GB/s). Paste the output of `mlx-kda hardware` if you can.
+      placeholder: "32-core GPU, 36 GB, applegpu_g16s"
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: macOS, MLX and mlx-lm versions
+      placeholder: "macOS 15.6, mlx 0.32.5, mlx-lm 0.32.2"
+    validations:
+      required: true
+
+  - type: textarea
+    id: model
+    attributes:
+      label: Model and layer where it hurts
+      description: Which mlx-lm model (for example Qwen3.5-2B/4B/9B, kev-9b, Qwen4-35B-A3B, Gemma-4-E2B/E4B, Kimi-K3 or DeepSeek-V4.1), which layer, and whether the pain is in prefill or decode. Include how you know (a trace, a timing breakdown, tokens per second before and after removing the op).
+      placeholder: |
+        mlx-community/Qwen3.5-9B-4bit, the 24 GatedDeltaNet layers (3 of every 4 blocks), decode at batch 1.
+        Stubbing out gated_delta_update raises decode from X to Y tok/s, so the kernel costs about Z% of each token.
+    validations:
+      required: true
+
+  - type: textarea
+    id: workload
+    attributes:
+      label: Reproducible workloads
+      description: One line per shape. Mark dtypes. Add at least one holdout shape that is not a power of two.
+      placeholder: |
+        decode:  B=1,  T=1,    Hk=16, Hv=32, Dk=128, Dv=128, bfloat16
+        prefill: B=1,  T=4096, Hk=16, Hv=32, Dk=128, Dv=128, bfloat16
+        holdout: B=3,  T=77,   Hk=16, Hv=32, Dk=128, Dv=128, float16
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: baseline
+    attributes:
+      label: Baseline snippet
+      description: A short, self-contained Python script that builds random inputs and calls the current implementation. We will time it warm and SLC-cold.
+      render: python
+      placeholder: |
+        import mlx.core as mx
+        from mlx_lm.models.gated_delta import gated_delta_update
+
+        q = mx.random.normal((1, 1, 16, 128)).astype(mx.bfloat16)
+        ...
+        out = gated_delta_update(q, k, v, a, b, A_log, dt_bias, state)
+        mx.eval(out)
+    validations:
+      required: true
+
+  - type: textarea
+    id: reference
+    attributes:
+      label: Reference semantics
+      description: The math, a pure MLX float32 reference, or a link to the paper or upstream code. Say which tolerance you consider correct.
+    validations:
+      required: false
+
+  - type: textarea
+    id: numbers
+    attributes:
+      label: Current timing
+      description: What you measured and how. Say whether the number is warm (inputs in the SLC) or cold.
+      placeholder: "mlx-kda profile examples/my_task --json, decode shape: warm 41 us, cold 63 us"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: The baseline snippet runs on a clean `uv sync` install.
+          required: true
+        - label: The snippet contains no private model weights, client code or credentials.
+          required: true
