@@ -5,7 +5,7 @@
  )
  from .cache import ArraysCache, KVCache
 -from .gated_delta import gated_delta_update, normalize_qk
-+from .gated_delta import gated_delta_kernel, gated_delta_ops, gated_delta_update, normalize_qk
++from .gated_delta import gated_delta_kernel, gated_delta_update, normalize_qk
 +from .qwen35_fast_kernels import (
 +    fused_conv1d_silu_qknorm_split,
 +    fused_rmsnorm_silu_gate_split,
@@ -13,7 +13,7 @@
  from .pipeline import PipelineMixin
  from .qwen3_next import Qwen3NextAttention as Attention
  from .qwen3_next import Qwen3NextMLP as MLP
-@@ -147,59 +151,104 @@
+@@ -147,59 +151,102 @@
          b = self.in_proj_b(inputs)
          a = self.in_proj_a(inputs)
  
@@ -26,7 +26,8 @@
 -            )
 +        has_lengths = cache is not None and cache.lengths is not None
 +        use_fused = (
-+            mx.metal.is_available()
++            not self.training
++            and mx.metal.is_available()
 +            and mx.default_device() == mx.gpu
 +            and not has_lengths
 +            and self.head_k_dim % 32 == 0
@@ -65,8 +66,18 @@
 +                    (B, self.num_v_heads, self.head_v_dim, self.head_k_dim),
 +                    dtype=mx.float32,
 +                )
-+            if self.training:
-+                out, state = gated_delta_ops(q, k, v, g, beta, state, mask)
++            out, state = gated_delta_kernel(q, k, v, g, beta, state, mask)
++            if cache is not None:
++                cache[0] = new_conv_state
++                cache[1] = state
++                cache.advance(S)
++            out = fused_rmsnorm_silu_gate_split(
++                out, z, self.norm.weight, eps=self.norm.eps
++            )
++            out = self.out_proj(out)
++        else:
++            if cache is not None and cache[0] is not None:
++                conv_state = cache[0]
              else:
 -                cache[0] = mx.contiguous(conv_input[:, -n_keep:, :])
 -        conv_out = nn.silu(self.conv1d(conv_input))
@@ -77,20 +88,8 @@
 -                mx.split(conv_out, [self.key_dim, 2 * self.key_dim], -1),
 -                [self.num_k_heads, self.num_k_heads, self.num_v_heads],
 -                [self.head_k_dim, self.head_k_dim, self.head_v_dim],
-+                out, state = gated_delta_kernel(q, k, v, g, beta, state, mask)
-+            if cache is not None:
-+                cache[0] = new_conv_state
-+                cache[1] = state
-+                cache.advance(S)
-+            out = fused_rmsnorm_silu_gate_split(
-+                out, z, self.norm.weight, eps=self.norm.eps
-             )
+-            )
 -        ]
-+            out = self.out_proj(out)
-+        else:
-+            if cache is not None and cache[0] is not None:
-+                conv_state = cache[0]
-+            else:
 +                conv_state = mx.zeros(
 +                    (B, self.conv_kernel_size - 1, self.conv_dim),
 +                    dtype=inputs.dtype,

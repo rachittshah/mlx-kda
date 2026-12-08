@@ -233,10 +233,11 @@ MODEL_CASES = [
 ]
 
 
+@pytest.mark.parametrize("fuse_projections", [False, True])
 @pytest.mark.parametrize("dtype,quantize,cfg", MODEL_CASES)
-def test_full_forward_parity_kernels(dtype, quantize, cfg):
-    """Fused Metal kernels across all 8 layers (split projections) are bit-exact with stock."""
-    stock, patched, _ = build_pair(dtype, quantize, fuse_projections=False, **cfg)
+def test_full_forward_parity_kernels(fuse_projections, dtype, quantize, cfg):
+    """Fused Metal kernels across all 8 layers match stock in both split and fused-projection modes."""
+    stock, patched, _ = build_pair(dtype, quantize, fuse_projections=fuse_projections, **cfg)
     x = mx.random.randint(0, 2048, (2, 37))
     reset_stats()
     assert_close(patched(x), stock(x), dtype, "logits")
@@ -260,17 +261,19 @@ def test_single_gdn_layer_parity_fused_projections(dtype, quantize, cfg):
     assert_close(cp[1], cs[1], dtype, "single GDN S=1 state")
     assert mx.array_equal(cp[0], cs[0]).item()
 
-    # Prefill S=37 stays within strict dtype tolerance.
+    # Prefill S=37 uses zero-copy row slices and matches stock bit-for-bit in bf16/4-bit.
     x37 = (0.5 * mx.random.normal((2, 37, hdim))).astype(dtype)
     cs2, cp2 = ArraysCache(2), ArraysCache(2)
     assert_close(gdn_p(x37, None, cp2), gdn_s(x37, None, cs2), dtype, "single GDN S=37")
+    assert mx.array_equal(cp2[0], cs2[0]).item()
     assert FALLBACK_STATS["fused_gdn_calls"] == 2
 
 
+@pytest.mark.parametrize("fuse_projections", [False, True])
 @pytest.mark.parametrize("dtype,quantize,cfg", MODEL_CASES)
-def test_prefill_then_decode_cache_parity(dtype, quantize, cfg):
-    """S=128 prefill, then 64 S=1 decode steps; fused kernels match stock within strict tolerances."""
-    stock, patched, _ = build_pair(dtype, quantize, seed=1, fuse_projections=False, **cfg)
+def test_prefill_then_decode_cache_parity(fuse_projections, dtype, quantize, cfg):
+    """S=128 prefill, then 64 S=1 decode steps; both modes match stock on logits and all caches."""
+    stock, patched, _ = build_pair(dtype, quantize, seed=1, fuse_projections=fuse_projections, **cfg)
     cs, cp = make_prompt_cache(stock), make_prompt_cache(patched)
     x = mx.random.randint(0, 2048, (1, 128))
     reset_stats()
@@ -290,30 +293,10 @@ def test_prefill_then_decode_cache_parity(dtype, quantize, cfg):
             assert_close(b.keys[..., : a.offset, :], a.keys[..., : a.offset, :], dtype, f"keys layer {i}")
 
 
-def test_decode_step_parity_with_fused_projections():
-    """With shared S=128 prefill cache, 64 decode steps with fused 4-bit projections stay exact."""
-    stock, patched, _ = build_pair(mx.bfloat16, quantize=True, seed=1, fuse_projections=True)
-    cs, cp = make_prompt_cache(stock), make_prompt_cache(patched)
-    prompt = mx.random.randint(0, 2048, (1, 128))
-    mx.eval(stock(prompt, cache=cs))
-    for a, b in zip(cs, cp):
-        if isinstance(a, ArraysCache):
-            b[0] = mx.array(a[0])
-            b[1] = mx.array(a[1])
-        else:
-            b.update_and_fetch(mx.array(a.keys[..., : a.offset, :]), mx.array(a.values[..., : a.offset, :]))
-    x = mx.array([[42]])
-    reset_stats()
-    for step in range(64):
-        ls, lp = stock(x, cache=cs), patched(x, cache=cp)
-        assert_close(lp, ls, mx.bfloat16, f"fused-proj decode step {step}")
-        x = mx.argmax(ls[:, -1:], axis=-1)
-    assert FALLBACK_STATS["fused_gdn_calls"] == 6 * 64
-
-
+@pytest.mark.parametrize("fuse_projections", [False, True])
 @pytest.mark.parametrize("quantize", [False, True])
-def test_autoregressive_token_equivalence(quantize):
-    stock, patched, _ = build_pair(mx.bfloat16, quantize, seed=2, fuse_projections=not quantize)
+def test_autoregressive_token_equivalence(fuse_projections, quantize):
+    stock, patched, _ = build_pair(mx.bfloat16, quantize, seed=2, fuse_projections=fuse_projections)
     prompt = mx.random.randint(0, 2048, (48,))
     greedy = lambda l: mx.argmax(l, axis=-1)  # noqa: E731
     s = [int(t) for t, _ in generate_step(prompt, stock, max_tokens=64, sampler=greedy)]
@@ -321,6 +304,46 @@ def test_autoregressive_token_equivalence(quantize):
     match = sum(a == b for a, b in zip(s, p)) / len(s)
     assert len(s) == len(p) == 64
     assert match == 1.0, f"greedy token match {match}"
+
+
+def test_conv_extreme_alog_overflow_no_nan():
+    """Guard against exp(A_log)=inf * softplus(a+dt_bias)=0 -> NaN under extreme input scaling."""
+    hk, hv, d = 16, 16, 128
+    C = 2 * hk * d + hv * d
+    P = C + hv * d + 2 * hv
+    proj = mx.zeros((1, 4, P), dtype=mx.bfloat16)
+    proj[:, :, C + hv * d + hv :] = -100.0
+    state = mx.zeros((1, 3, C), dtype=mx.bfloat16)
+    w = mx.zeros((C, 4, 1), dtype=mx.bfloat16)
+    A_log = mx.full((hv,), 260.0, dtype=mx.float32)
+    dt_bias = mx.full((hv,), 12.0, dtype=mx.bfloat16)
+    kw = dict(
+        num_k_heads=hk,
+        num_v_heads=hv,
+        head_k_dim=d,
+        head_v_dim=d,
+        qkv_offset=0,
+        b_offset=C + hv * d,
+        a_offset=C + hv * d + hv,
+    )
+    got = kernels.fused_conv1d_silu_qknorm_step(proj, state, w, A_log, dt_bias, **kw)
+    ref = kernels.reference_conv1d_silu_qknorm_fp32(proj, state, w, A_log, dt_bias, **kw)
+    mx.eval(got, ref)
+    assert mx.all(mx.isfinite(got[3])).item(), f"g produced non-finite: {got[3]}"
+    assert_close(got[3], ref[3], mx.float32, "extreme A_log g")
+
+
+def test_training_mode_uses_differentiable_stock_path():
+    stock, fused = _gdn_pair(fuse_projections=True)
+    stock.train(True)
+    fused.train(True)
+    x = (0.5 * mx.random.normal((1, 8, 512))).astype(mx.bfloat16)
+    reset_stats()
+    y_s = stock(x)
+    y_f = fused(x)
+    mx.eval(y_s, y_f)
+    assert FALLBACK_STATS["fused_gdn_calls"] == 0
+    assert_close(y_f, y_s, mx.bfloat16, "training forward")
 
 
 # ---------------------------------------------------------------------------
@@ -391,8 +414,14 @@ def test_real_qwen35_08b_greedy_parity():
     patched, _ = mlx_lm.load(path)
     summary = patch_qwen35_model(patched, fuse_projections=True)
     assert summary["layers"] == 24 and summary["gdn_layers_patched"] == 18
-    msgs = [{"role": "user", "content": "Name three uses of a lighthouse, one sentence each."}]
+    msgs = [
+        {
+            "role": "user",
+            "content": "Explain in plain English how a steam locomotive turns burning coal into motion. Use three short paragraphs.",
+        }
+    ]
     prompt = tok.apply_chat_template(msgs, add_generation_prompt=True, tokenize=True, enable_thinking=False)
+    assert len(prompt) >= 33
     greedy = lambda l: mx.argmax(l, axis=-1)  # noqa: E731
     reset_stats()
     s = [int(t) for t, _ in generate_step(mx.array(prompt), stock, max_tokens=96, sampler=greedy)]
@@ -402,5 +431,5 @@ def test_real_qwen35_08b_greedy_parity():
     match = sum(a == b for a, b in zip(s, p)) / len(s)
     text = tok.decode(p)
     print(f"\n[Qwen3.5-0.8B-4bit] greedy match {match:.4f}\n{text}")
-    assert match >= 0.98
-    assert sum(c.isalpha() for c in text) > 100 and "lighthouse" in text.lower()
+    assert match == 1.0
+    assert sum(c.isalpha() for c in text) > 100 and "steam" in text.lower()

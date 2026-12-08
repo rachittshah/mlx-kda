@@ -162,8 +162,15 @@ _CONV_BODY = """
       beta[row * HV + hv] = kda_sigmoid(__B_VAL__);
       TG ab = static_cast<TG>(__A_VAL__) + static_cast<TG>(dt_bias[hv]);
       TG sp = kda_logaddexp(ab, static_cast<TG>(0));
-      const float ea = metal::precise::exp(static_cast<float>(A_log[hv]));
-      g[row * HV + hv] = metal::precise::exp(-ea * static_cast<float>(sp));
+      const float alog_f = static_cast<float>(A_log[hv]);
+      const float ea = metal::precise::exp(alog_f);
+      const float sp_f = static_cast<float>(sp);
+      float prod = ea * sp_f;
+      if (sp_f == 0.0f && metal::isinf(ea)) {
+        const float ab_f = static_cast<float>(__A_VAL__) + static_cast<float>(dt_bias[hv]);
+        prod = metal::isfinite(ab_f) ? metal::precise::exp(alog_f + ab_f) : 0.0f;
+      }
+      g[row * HV + hv] = metal::precise::exp(-prod);
     }
   }
 
@@ -791,9 +798,11 @@ def reference_conv1d_silu_qknorm_fp32(
     q = inv_scale**2 * _norm(q)
     k = inv_scale * _norm(k)
     beta = 1.0 / (1.0 + mx.exp(-b))
+    alog = A_log.astype(f32)
     ab = a + dt_bias.astype(f32)
     softplus = mx.maximum(ab, 0.0) + mx.log1p(mx.exp(-mx.abs(ab)))
-    g = mx.exp(-mx.exp(A_log.astype(f32)) * softplus)
+    prod = mx.where(ab < -20.0, mx.exp(alog + ab), mx.exp(alog) * softplus)
+    g = mx.exp(-prod)
     return q, k, v, g, beta, new_conv_state
 
 

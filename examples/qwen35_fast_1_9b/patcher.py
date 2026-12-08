@@ -6,16 +6,19 @@ Apply it after `mlx_lm.load(...)`:
     patch_qwen35_model(model)
 
 What changes per GatedDeltaNet layer (18 of 24 or 24 of 32 blocks):
-  * in_proj_qkv, in_proj_z, in_proj_b, in_proj_a become ONE matmul (the
-    quantized weights, scales and biases are concatenated row-wise, so every
-    output row is computed from the same packed data as before).
+  * in_proj_qkv, in_proj_z, in_proj_b, in_proj_a are consolidated row-wise
+    into one `QuantizedLinear` / `Linear` weight tensor (`in_proj_fused`).
+    During decode (`B * S <= 4`), all four projections execute in ONE matmul
+    launch (where MLX's `qmv` kernel is bit-exact). During prefill (`B * S > 4`),
+    zero-copy row slices of the same weight tensor run with exact stock `qmm`
+    tile widths, keeping 0.0 bit-exact parity across arbitrary prompt lengths
+    with zero extra weight memory.
   * conv state concat, depthwise conv1d, SiLU, q/k/v split, the two q/k RMS
     norms, the scalar multiplies, sigmoid(b) and compute_g become ONE Metal
-    launch (`fused_conv1d_silu_qknorm_step`).
+    launch (`fused_conv1d_silu_qknorm_step` or `_split`).
   * Apple's own `gated_delta_kernel` from mlx-lm still runs the recurrence.
   * Qwen3NextRMSNormGated(out, z) becomes ONE Metal launch
-    (`fused_rmsnorm_silu_gate`) that reads z straight out of the fused
-    projection output.
+    (`fused_rmsnorm_silu_gate` or `_split`).
 
 When `fuse_projections=False`, the four projections stay separate and the
 zero-copy split Metal kernels read `(qkv, b, a)` and `z` directly with no
@@ -43,7 +46,7 @@ import mlx.core as mx
 import mlx.nn as nn
 from mlx_lm.models.activations import swiglu
 from mlx_lm.models.base import scaled_dot_product_attention
-from mlx_lm.models.gated_delta import gated_delta_kernel, gated_delta_ops, gated_delta_update, normalize_qk
+from mlx_lm.models.gated_delta import gated_delta_kernel, gated_delta_update, normalize_qk
 
 from .kernels import (
     _conv_kernel,
@@ -120,6 +123,27 @@ def _out_dims(m: nn.Module) -> int:
     return int(m.weight.shape[0])
 
 
+def _call_fused_slice(fused: nn.Module, x: mx.array, start: int, stop: int) -> mx.array:
+    """Zero-copy row-sliced linear/quantized_matmul matching the unfused projection bit-for-bit."""
+    if isinstance(fused, nn.QuantizedLinear):
+        biases = fused.biases[start:stop] if fused.get("biases") is not None else None
+        out = mx.quantized_matmul(
+            x,
+            fused.weight[start:stop],
+            scales=fused.scales[start:stop],
+            biases=biases,
+            transpose=True,
+            group_size=fused.group_size,
+            bits=fused.bits,
+            mode=fused.mode,
+        )
+    else:
+        out = x @ fused.weight[start:stop].T
+    if "bias" in fused:
+        out = out + fused.bias[start:stop]
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Fused GatedDeltaNet
 # ---------------------------------------------------------------------------
@@ -127,6 +151,10 @@ def _out_dims(m: nn.Module) -> int:
 
 class FusedGatedDeltaNet(nn.Module):
     """Same math and cache contract as mlx_lm qwen3_5.GatedDeltaNet."""
+
+    # MLX routes M <= 7 to bit-exact qmv; for prefill (M > 4), zero-copy row slices
+    # preserve exact stock tiled qmm schedules with zero extra weight memory.
+    _FUSED_PROJ_MAX_TOKENS = 4
 
     def __init__(self, src: nn.Module, fuse_projections: bool = True):
         super().__init__()
@@ -168,44 +196,78 @@ class FusedGatedDeltaNet(nn.Module):
         else:
             self.in_proj_qkv, self.in_proj_z, self.in_proj_b, self.in_proj_a = parts
 
-        # Pre-resolve Metal kernel handles so decode pays near-zero Python setup.
+        # Pre-resolve Metal kernel handles so decode and prefill pay near-zero Python setup.
         kw = self.conv_kernel_size
         hk, hv = self.num_k_heads, self.num_v_heads
         dk, dv = self.head_k_dim, self.head_v_dim
-        split = not self.projections_fused
-        p_stride = self.conv_dim if split else self.proj_width
-        qkv_off = 0 if split else self.qkv_offset
-        b_off = 0 if split else self.b_offset
-        a_off = 0 if split else self.a_offset
-        self._conv_kerns = {
-            (st, mk): _conv_kernel(st, mk, split, hk, hv, dk, dv, kw, p_stride, qkv_off, b_off, a_off, 1e-6)
+        self._conv_kerns_split = {
+            (st, mk): _conv_kernel(st, mk, True, hk, hv, dk, dv, kw, self.conv_dim, 0, 0, 0, 1e-6)
             for st in (False, True)
             for mk in (False, True)
         }
-        self._gate_kern = _gate_kernel(
-            split,
-            hv,
-            dv,
-            hv * dv if split else self.proj_width,
-            0 if split else self.z_offset,
-            self.norm.eps,
+        self._gate_kern_split = _gate_kernel(True, hv, dv, hv * dv, 0, self.norm.eps)
+        if self.projections_fused:
+            self._conv_kerns_fused = {
+                (st, mk): _conv_kernel(
+                    st,
+                    mk,
+                    False,
+                    hk,
+                    hv,
+                    dk,
+                    dv,
+                    kw,
+                    self.proj_width,
+                    self.qkv_offset,
+                    self.b_offset,
+                    self.a_offset,
+                    1e-6,
+                )
+                for st in (False, True)
+                for mk in (False, True)
+            }
+            self._gate_kern_fused = _gate_kernel(False, hv, dv, self.proj_width, self.z_offset, self.norm.eps)
+        else:
+            self._conv_kerns_fused = None
+            self._gate_kern_fused = None
+
+    def _split_projections(self, inputs: mx.array):
+        if self.projections_fused:
+            f = self.in_proj_fused
+            return (
+                _call_fused_slice(f, inputs, self.qkv_offset, self.z_offset),
+                _call_fused_slice(f, inputs, self.z_offset, self.b_offset),
+                _call_fused_slice(f, inputs, self.b_offset, self.a_offset),
+                _call_fused_slice(f, inputs, self.a_offset, self.proj_width),
+            )
+        return (
+            self.in_proj_qkv(inputs),
+            self.in_proj_z(inputs),
+            self.in_proj_b(inputs),
+            self.in_proj_a(inputs),
         )
 
-    def _stock_lengths_path(self, qkv, z, b, a, mask, cache):
-        """Stock op sequence for batched prefill with per-row lengths."""
-        FALLBACK_STATS["stock_lengths_path"] += 1
+    def _stock_path(self, qkv, z, b, a, mask, cache, *, is_lengths: bool = False):
+        """Stock op sequence for batched per-row lengths, training, or CPU fallback."""
+        if is_lengths:
+            FALLBACK_STATS["stock_lengths_path"] += 1
         B, S, _ = qkv.shape
         z = z.reshape(B, S, self.num_v_heads, self.head_v_dim)
-        conv_state = cache[0]
-        if conv_state is None:
+        if cache is not None and cache[0] is not None:
+            conv_state = cache[0]
+        else:
             conv_state = mx.zeros((B, self.conv_kernel_size - 1, self.conv_dim), dtype=qkv.dtype)
         if mask is not None:
             qkv = mx.where(mask[..., None], qkv, 0)
         conv_input = mx.concatenate([conv_state, qkv], axis=1)
-        n_keep = self.conv_kernel_size - 1
-        ends = mx.clip(cache.lengths, 0, S)
-        positions = (ends[:, None] + mx.arange(n_keep))[..., None]
-        cache[0] = mx.take_along_axis(conv_input, positions, axis=1)
+        if cache is not None:
+            n_keep = self.conv_kernel_size - 1
+            if getattr(cache, "lengths", None) is not None:
+                ends = mx.clip(cache.lengths, 0, S)
+                positions = (ends[:, None] + mx.arange(n_keep))[..., None]
+                cache[0] = mx.take_along_axis(conv_input, positions, axis=1)
+            else:
+                cache[0] = mx.contiguous(conv_input[:, -n_keep:, :])
         conv_out = nn.silu(self.conv1d(conv_input))
         q, k, v = [
             t.reshape(B, S, h, d)
@@ -215,33 +277,31 @@ class FusedGatedDeltaNet(nn.Module):
                 [self.head_k_dim, self.head_k_dim, self.head_v_dim],
             )
         ]
+        state = cache[1] if cache is not None else None
         q, k = normalize_qk(q, k, inv_scale=self.head_k_dim**-0.5, eps=1e-6)
         out, state = gated_delta_update(
-            q, k, v, a, b, self.A_log, self.dt_bias, cache[1], mask, use_kernel=not self.training
+            q, k, v, a, b, self.A_log, self.dt_bias, state, mask, use_kernel=not self.training
         )
-        cache[1] = state
-        cache.advance(S)
+        if cache is not None:
+            cache[1] = state
+            cache.advance(S)
         out = self.norm(out, z)
         return self.out_proj(out.reshape(B, S, -1))
 
     def __call__(self, inputs: mx.array, mask: Optional[mx.array] = None, cache: Optional[Any] = None):
         B, S, _ = inputs.shape
         use_lengths = cache is not None and getattr(cache, "lengths", None) is not None
+        use_metal = not self.training and mx.metal.is_available() and mx.default_device() == mx.gpu
 
-        if self.projections_fused:
+        if use_lengths or not use_metal:
+            qkv, z, b, a = self._split_projections(inputs)
+            return self._stock_path(qkv, z, b, a, mask, cache, is_lengths=use_lengths)
+
+        conv_state = cache[0] if cache is not None else None
+        if self.projections_fused and B * S <= self._FUSED_PROJ_MAX_TOKENS:
             proj = self.in_proj_fused(inputs)
-            if use_lengths:
-                return self._stock_lengths_path(
-                    proj[..., self.qkv_offset : self.z_offset],
-                    proj[..., self.z_offset : self.b_offset],
-                    proj[..., self.b_offset : self.a_offset],
-                    proj[..., self.a_offset :],
-                    mask,
-                    cache,
-                )
             FALLBACK_STATS["fused_gdn_calls"] += 1
-            conv_state = cache[0] if cache is not None else None
-            kern = self._conv_kerns[(conv_state is not None, mask is not None)]
+            kern = self._conv_kerns_fused[(conv_state is not None, mask is not None)]
             q, k, v, g, beta, new_conv_state = _conv_step_unchecked(
                 kern,
                 proj,
@@ -259,16 +319,11 @@ class FusedGatedDeltaNet(nn.Module):
                 self.conv_dim,
             )
             z_src = proj
+            gate_kern = self._gate_kern_fused
         else:
-            qkv = self.in_proj_qkv(inputs)
-            z = self.in_proj_z(inputs)
-            b = self.in_proj_b(inputs)
-            a = self.in_proj_a(inputs)
-            if use_lengths:
-                return self._stock_lengths_path(qkv, z, b, a, mask, cache)
+            qkv, z, b, a = self._split_projections(inputs)
             FALLBACK_STATS["fused_gdn_calls"] += 1
-            conv_state = cache[0] if cache is not None else None
-            kern = self._conv_kerns[(conv_state is not None, mask is not None)]
+            kern = self._conv_kerns_split[(conv_state is not None, mask is not None)]
             q, k, v, g, beta, new_conv_state = _conv_split_unchecked(
                 kern,
                 qkv,
@@ -288,23 +343,21 @@ class FusedGatedDeltaNet(nn.Module):
                 self.conv_dim,
             )
             z_src = z.reshape(B, S, self.num_v_heads, self.head_v_dim)
+            gate_kern = self._gate_kern_split
 
         state = cache[1] if cache is not None else None
         if state is None:
             state = mx.zeros((B, self.num_v_heads, self.head_v_dim, self.head_k_dim), dtype=mx.float32)
 
-        if self.training or not mx.metal.is_available():
-            out, state = gated_delta_ops(q, k, v, g, beta, state, mask)
-        else:
-            # Apple's recurrence kernel from mlx-lm, unchanged.
-            out, state = gated_delta_kernel(q, k, v, g, beta, state, mask)
+        # Apple's recurrence kernel from mlx-lm, unchanged.
+        out, state = gated_delta_kernel(q, k, v, g, beta, state, mask)
 
         if cache is not None:
             cache[0] = new_conv_state
             cache[1] = state
             cache.advance(S)
 
-        out = _gate_unchecked(self._gate_kern, out, z_src, self.norm.weight)
+        out = _gate_unchecked(gate_kern, out, z_src, self.norm.weight)
         return self.out_proj(out)
 
 
