@@ -130,6 +130,58 @@ def test_canary_detects_out_of_bounds_write():
 
 
 @requires_metal
+def test_canary_detects_out_of_bounds_write_past_end():
+    import mlx.core as mx
+
+    from _tasks import make_scale_task
+
+    task = make_scale_task("good")
+    body = (
+        "uint i = thread_position_in_grid.x;\n"
+        "    out[i] = x[i] * 2.0f + 1.0f;\n"
+        "    if (i == threads_per_grid.x - 1u) { ((device float*)x)[i + 1u] = 0.0f; }"
+    )
+    k = mx.fast.metal_kernel(name="mlxkda_test_oob_write_end", input_names=["x"], output_names=["out"], source=body)
+
+    def writer(x):
+        return k(inputs=[x], grid=(x.size, 1, 1), threadgroup=(256, 1, 1),
+                 output_shapes=[x.shape], output_dtypes=[x.dtype])[0]
+
+    g = verify_task(task, gates=["canary"], fn=writer).gate("canary")
+    assert not g.passed
+    assert all(c["allclose"] for c in g.details["cases"])
+    assert not any(c["guard_intact"] for c in g.details["cases"])
+
+
+@requires_metal
+def test_special_values_rejects_nan_where_ref_is_neg_inf():
+    import mlx.core as mx
+
+    from _tasks import make_softmax_task
+
+    def log_softmax_ref(x):
+        m = mx.max(x, axis=-1, keepdims=True)
+        shifted = x - m
+        return shifted - mx.log(mx.sum(mx.exp(shifted), axis=-1, keepdims=True))
+
+    def sabotaged_nan_on_neginf(x):
+        out = log_softmax_ref(x)
+        return mx.where(mx.isinf(x), mx.array(float("nan"), dtype=x.dtype), out)
+
+    task = make_softmax_task("good")
+    task.reference_fn = log_softmax_ref
+    task.baseline_fn = log_softmax_ref
+
+    good_gate = verify_task(task, gates=["special_values"], fn=log_softmax_ref).gate("special_values")
+    assert good_gate.passed, good_gate.to_dict()
+
+    bad_gate = verify_task(task, gates=["special_values"], fn=sabotaged_nan_on_neginf).gate("special_values")
+    assert not bad_gate.passed, bad_gate.to_dict()
+    neg_inf_cases = [c for c in bad_gate.details["cases"] if c["case"] == "neg_inf_mask"]
+    assert neg_inf_cases and all(not c["passed"] and c["nan_mismatch"] for c in neg_inf_cases)
+
+
+@requires_metal
 def test_nondeterministic_reports_distinct_outputs():
     from _tasks import make_scale_task
 

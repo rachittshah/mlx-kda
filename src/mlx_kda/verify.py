@@ -600,12 +600,20 @@ def gate_special_values(
                     outs, refs = _as_list(out), _as_list(ref)
                     ok = len(outs) == len(refs)
                     worst_err, worst_tol, nonfinite = 0.0, 0.0, 0
+                    nan_mismatch = False
+                    inf_mismatch = False
                     for o, r in zip(outs, refs):
                         a, b = _to_np32(o), _to_np32(r)
                         if a.shape != b.shape:
                             ok = False
                             case["shape_mismatch"] = True
                             continue
+                        a_nan, b_nan = np.isnan(a), np.isnan(b)
+                        if not np.array_equal(a_nan, b_nan):
+                            nan_mismatch = True
+                        b_inf = np.isinf(b)
+                        if b_inf.any() and not np.array_equal(a[b_inf], b[b_inf]):
+                            inf_mismatch = True
                         rf = np.isfinite(b)
                         bad = rf & ~np.isfinite(a)
                         nonfinite += int(bad.sum())
@@ -614,9 +622,16 @@ def gate_special_values(
                         good = rf & np.isfinite(a)
                         err = float(np.abs(a[good].astype(np.float64) - b[good]).max()) if good.any() else 0.0
                         worst_err, worst_tol = max(worst_err, err), max(worst_tol, tol)
-                        if bad.any() or err > tol:
+                        if bad.any() or nan_mismatch or inf_mismatch or err > tol:
                             ok = False
-                    case.update(passed=ok, max_abs_err=worst_err, tolerance=worst_tol, nonfinite_where_ref_finite=nonfinite)
+                    case.update(
+                        passed=ok,
+                        max_abs_err=worst_err,
+                        tolerance=worst_tol,
+                        nonfinite_where_ref_finite=nonfinite,
+                        nan_mismatch=nan_mismatch,
+                        inf_mismatch=inf_mismatch,
+                    )
                 except Exception as exc:  # noqa: BLE001
                     case.update(passed=False, error=_exc_summary(exc))
                 details["cases"].append(case)

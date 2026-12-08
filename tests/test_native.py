@@ -289,8 +289,6 @@ def test_wrap_full_source_config():
 
 @requires_metal
 @requires_mlx
-@requires_metal
-@requires_mlx
 def test_capture_plain_kernel_without_template_or_header():
     import mlx.core as mx
 
