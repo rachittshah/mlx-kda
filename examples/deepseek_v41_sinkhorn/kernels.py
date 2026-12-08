@@ -233,10 +233,17 @@ def _simd_width() -> int:
 
 
 _METAL = mx.metal.is_available()
-_SIMD_OK = _METAL and _simd_width() == _SIMD
+_SIMD_OK: bool | None = None
 _HALF = (mx.float16, mx.bfloat16)
 _KERNEL_CACHE: dict[tuple[int, int, bool], Callable] = {}
 _E_BY_HC: dict[int, int] = {}
+
+
+def _check_simd_ok() -> bool:
+    global _SIMD_OK
+    if _SIMD_OK is None:
+        _SIMD_OK = _METAL and _simd_width() == _SIMD
+    return _SIMD_OK
 
 
 def _pick_e(hc: int) -> int:
@@ -247,7 +254,7 @@ def _pick_e(hc: int) -> int:
         if 4 <= hc <= _SIMD and (hc & (hc - 1)) == 0:
             candidate = _E.get(hc, 0)
             if candidate > 0 and (candidate & (candidate - 1)) == 0 and candidate <= hc2 and hc2 // candidate <= _SIMD:
-                if candidate == hc2 or _SIMD_OK:
+                if candidate == hc2 or _check_simd_ok():
                     e = candidate
         _E_BY_HC[hc] = e
     return e
@@ -272,14 +279,6 @@ def _kernel_for(hc: int, e: int, f32: bool) -> Callable:
         )
         _KERNEL_CACHE[key] = kern
     return kern
-
-
-if _METAL:
-    for _hc in (4, 8, 16, 32):
-        if _pick_e(_hc):
-            _kernel_for(_hc, _pick_e(_hc), True)
-    _kernel_for(0, 0, True)
-    _kernel_for(0, 0, False)
 
 
 def _mx_fallback(comb: mx.array, iters: int, eps: mx.array) -> mx.array:

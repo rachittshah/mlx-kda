@@ -1,10 +1,11 @@
 --- a/mlx_lm/models/deepseek_v41/kernels.py
 +++ b/mlx_lm/models/deepseek_v41/kernels.py
-@@ -1,78 +1,332 @@
+@@ -1,78 +1,331 @@
  # Copyright © 2026 Apple Inc.
  
+-from typing import Callable, Optional
 +"""Optimized DeepSeek-V4.1 mHC Sinkhorn normalization for Apple Silicon Metal.
-+
+ 
 +Replaces the stock upstream one-thread-per-matrix scalar loop with adaptive
 +register-resident / simdgroup-cooperative kernels:
 +
@@ -25,26 +26,15 @@
 +
 +from __future__ import annotations
 +
- from typing import Callable, Optional
- 
- import mlx.core as mx
++from typing import Any, Callable, Mapping
 +
+ import mlx.core as mx
  
++
  __all__ = [
      "sinkhorn",
  ]
  
--
--def _make_sinkhorn_kernel() -> Optional[Callable]:
--    if not mx.metal.is_available():
--        return None
--    # The loop of sinkhorn in one launch, one thread per matrix, in the same order.
--    source = """
--        uint n = thread_position_in_grid.x;
--        if (n >= comb_shape[0]) {
--            return;
--        }
--        float m[HC * HC];
 +_PREFIX = "ds41_sinkhorn"
 +_SIMD = 32
 +_TG = 256
@@ -55,7 +45,17 @@
 +    "precise": "precise::divide(1.0f, {x})",
 +}
 +_E = {4: 16, 8: 32, 16: 64, 32: 64}
-+
+ 
+-def _make_sinkhorn_kernel() -> Optional[Callable]:
+-    if not mx.metal.is_available():
+-        return None
+-    # The loop of sinkhorn in one launch, one thread per matrix, in the same order.
+-    source = """
+-        uint n = thread_position_in_grid.x;
+-        if (n >= comb_shape[0]) {
+-            return;
+-        }
+-        float m[HC * HC];
 +
 +def _tree_sum(terms: list[str]) -> str:
 +    terms = list(terms)
@@ -253,9 +253,6 @@
 -        source=source,
 +        source="out[thread_position_in_grid.x] = inp[0] + float(threads_per_simdgroup);",
      )
--
--
--_sinkhorn_kernel = _make_sinkhorn_kernel()
 +    try:
 +        with mx.stream(mx.gpu):
 +            (o,) = probe(
@@ -268,13 +265,21 @@
 +            return int(o.item())
 +    except Exception:
 +        return 0
-+
-+
+ 
+ 
+-_sinkhorn_kernel = _make_sinkhorn_kernel()
 +_METAL = mx.metal.is_available()
-+_SIMD_OK = _METAL and _simd_width() == _SIMD
++_SIMD_OK: bool | None = None
 +_HALF = (mx.float16, mx.bfloat16)
 +_KERNEL_CACHE: dict[tuple[int, int, bool], Callable] = {}
 +_E_BY_HC: dict[int, int] = {}
+ 
+ 
++def _check_simd_ok() -> bool:
++    global _SIMD_OK
++    if _SIMD_OK is None:
++        _SIMD_OK = _METAL and _simd_width() == _SIMD
++    return _SIMD_OK
 +
 +
 +def _pick_e(hc: int) -> int:
@@ -285,7 +290,7 @@
 +        if 4 <= hc <= _SIMD and (hc & (hc - 1)) == 0:
 +            candidate = _E.get(hc, 0)
 +            if candidate > 0 and (candidate & (candidate - 1)) == 0 and candidate <= hc2 and hc2 // candidate <= _SIMD:
-+                if candidate == hc2 or _SIMD_OK:
++                if candidate == hc2 or _check_simd_ok():
 +                    e = candidate
 +        _E_BY_HC[hc] = e
 +    return e
@@ -312,14 +317,6 @@
 +    return kern
 +
 +
-+if _METAL:
-+    for _hc in (4, 8, 16, 32):
-+        if _pick_e(_hc):
-+            _kernel_for(_hc, _pick_e(_hc), True)
-+    _kernel_for(0, 0, True)
-+    _kernel_for(0, 0, False)
-+
-+
 +def _mx_fallback(comb: mx.array, iters: int, eps: mx.array) -> mx.array:
 +    comb = comb.astype(mx.float32)
 +    comb = comb / (mx.sum(comb, axis=-2, keepdims=True) + eps)
@@ -327,8 +324,8 @@
 +        comb = comb / (mx.sum(comb, axis=-1, keepdims=True) + eps)
 +        comb = comb / (mx.sum(comb, axis=-2, keepdims=True) + eps)
 +    return comb
- 
- 
++
++
  def sinkhorn(comb: mx.array, *, iters: int, eps: mx.array) -> mx.array:
      """Normalize the columns, then the rows and columns iters - 1 more times."""
 -    if (

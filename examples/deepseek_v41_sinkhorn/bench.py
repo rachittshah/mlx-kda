@@ -17,6 +17,7 @@ import argparse
 import csv
 import glob
 import importlib.util
+import math
 import os
 import sys
 
@@ -26,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from deepseek_v41_sinkhorn import baseline, kernels, task  # noqa: E402
-from deepseek_v41_sinkhorn.timing import ring_size, time_many  # noqa: E402
+from deepseek_v41_sinkhorn.timing import COLD_RING_BYTES, ring_size, time_many  # noqa: E402
 
 PEAK_GBS = 410.0  # M4 Max 32-core GPU (36 GB) unified memory, nominal
 ATOL, RTOL = 1e-5, 1e-4
@@ -69,9 +70,17 @@ def run(impl_names, impls, workloads, modes, writer=None):
             n_sets = ring_size(comb.nbytes, cold)
             if cold:
                 HC, N = int(p["HC"]), int(p["N"])
-                big = mx.softmax(mx.random.normal((n_sets, N, HC, HC)) * 2.0, axis=-1) + task.HC_EPS
-                sets = [(big[s], iters, eps) for s in range(n_sets)]
-                mx.eval([s[0] for s in sets])
+                if n_sets * comb.nbytes >= COLD_RING_BYTES:
+                    big = mx.softmax(mx.random.normal((n_sets, N, HC, HC)) * 2.0, axis=-1) + task.HC_EPS
+                    sets = [(big[s], iters, eps) for s in range(n_sets)]
+                    mx.eval(big)
+                else:
+                    # Pad stride between small-N slices so the backing buffer still exceeds 192 MiB.
+                    slot_elems = math.ceil(COLD_RING_BYTES / 4 / n_sets)
+                    mat_elems = N * HC * HC
+                    big = mx.random.uniform(low=0.01, high=1.0, shape=(n_sets, slot_elems), dtype=mx.float32)
+                    sets = [(big[s, :mat_elems].reshape(N, HC, HC), iters, eps) for s in range(n_sets)]
+                    mx.eval(big)
             else:
                 sets = [(comb, iters, eps)]
             res = time_many({n: impls[n] for n in impl_names}, sets, out_bytes)

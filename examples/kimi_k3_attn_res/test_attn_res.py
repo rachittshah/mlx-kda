@@ -167,3 +167,59 @@ def test_candidate_dispatch_contract():
         dc = t.candidate_dispatch(wl.params)
         assert dc is not None and dc.grid[0] >= 1 and dc.threadgroup[0] >= 1
         assert "attnres_body" in dc.msl_source and "#define CACHE" in dc.msl_header
+
+
+@requires_gpu
+@pytest.mark.parametrize(
+    "r_dt,p_dt,w_dt",
+    [
+        (mx.bfloat16, mx.bfloat16, mx.bfloat16),
+        (mx.float16, mx.float16, mx.float16),
+        (mx.float32, mx.bfloat16, mx.float32),
+        (mx.float16, mx.bfloat16, mx.float32),
+    ],
+)
+def test_mixed_input_dtypes_match_oracle(r_dt, p_dt, w_dt):
+    K, N, D = 6, 4, 512
+    k1, k2, k3 = mx.random.split(mx.random.key(2026), 3)
+    raw = mx.random.normal((K, N, D), key=k1).astype(r_dt)
+    partial = mx.random.normal((N, D), key=k2).astype(p_dt)
+    w_eff = (mx.random.normal((D,), key=k3) * (2.0 / D**0.5)).astype(w_dt)
+    rf = raw.astype(mx.float32)
+    inv_rms = mx.rsqrt((rf * rf).mean(axis=-1) + task.EPS)
+    ref = baseline.reference_attn_res_combine(raw, inv_rms, partial, w_eff, task.EPS)
+    out = kernels.attn_res_combine(raw, inv_rms, partial, w_eff, task.EPS)
+    _check(out, ref, p_dt)
+
+
+@requires_gpu
+@pytest.mark.parametrize("seed", [777, 2026])
+@pytest.mark.parametrize("dtype", [mx.bfloat16, mx.float16, mx.float32])
+def test_large_logits_unseen_seeds_no_overflow(seed, dtype):
+    K, N, D = 8, 4, 4100
+    k1, k2, k3 = mx.random.split(mx.random.key(seed), 3)
+    raw = mx.random.normal((K, N, D), key=k1).astype(dtype)
+    partial = mx.random.normal((N, D), key=k2).astype(dtype)
+    w_eff = mx.random.normal((D,), key=k3) * (50.0 / D**0.5)
+    rf = raw.astype(mx.float32)
+    inv_rms = mx.rsqrt((rf * rf).mean(axis=-1) + task.EPS)
+    ref = baseline.reference_attn_res_combine(raw, inv_rms, partial, w_eff, task.EPS)
+    out = kernels.attn_res_combine(raw, inv_rms, partial, w_eff, task.EPS)
+    _check(out, ref, dtype)
+
+
+def test_upstream_patch_applies_cleanly(tmp_path):
+    import shutil
+    import subprocess
+
+    target = tmp_path / "mlx_lm" / "models" / "kimi_k3" / "kernels.py"
+    target.parent.mkdir(parents=True)
+    shutil.copy(os.path.join(HERE, "upstream_kernels.py"), target)
+    patch_file = os.path.join(HERE, "upstream_mlx_lm.patch")
+    res = subprocess.run(
+        ["patch", "-p1", "--fuzz=0", "-i", patch_file],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, f"patch failed: {res.stdout}\n{res.stderr}"

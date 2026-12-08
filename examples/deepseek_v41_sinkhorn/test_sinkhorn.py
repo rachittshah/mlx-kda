@@ -168,3 +168,50 @@ def test_cpu_fallback_matches_oracle():
     finally:
         mx.set_default_device(prev)
     _check(out, ref, atol=1e-6, rtol=1e-6)
+
+
+@requires_gpu
+@pytest.mark.parametrize("hc", [4, 8, 16, 32])
+def test_near_zero_and_all_zero_rows_stability(hc):
+    # All-zero matrices with eps=1e-6 must stay finite and match the IEEE oracle.
+    zeros = mx.zeros((16, hc, hc), dtype=mx.float32)
+    _check(kernels.sinkhorn(zeros, iters=10, eps=EPS), baseline.reference_sinkhorn(zeros, 10, EPS))
+
+    # Matrices with one near-zero row (1e-12) and one zero column test reciprocal stability.
+    base = _comb((16, hc, hc), seed=777 + hc, scale=3.0)
+    mask_row = (mx.arange(hc) == 0).reshape(1, hc, 1)
+    mask_col = (mx.arange(hc) == hc - 1).reshape(1, 1, hc)
+    near_zero = mx.where(mask_row, mx.array(1e-12, dtype=mx.float32), base)
+    near_zero = mx.where(mask_col, mx.array(0.0, dtype=mx.float32), near_zero)
+    ref = baseline.reference_sinkhorn(near_zero, 10, EPS)
+    out = kernels.sinkhorn(near_zero, iters=10, eps=EPS)
+    _check(out, ref, atol=1e-6, rtol=1e-5)
+
+
+@requires_gpu
+@pytest.mark.parametrize("hc,n,iters", [(4, 73, 5), (8, 73, 7), (16, 73, 10), (32, 73, 10)])
+def test_unseen_seeds_and_stochastic_invariants(hc, n, iters):
+    for seed in (777, 2026):
+        comb = _comb((n, hc, hc), seed=seed + hc * 31 + iters, scale=2.5)
+        ref = baseline.reference_sinkhorn(comb, iters, EPS)
+        out = kernels.sinkhorn(comb, iters=iters, eps=EPS)
+        _check(out, ref, atol=1e-6, rtol=1e-5)
+        assert mx.all(out >= 0.0).item()
+        assert mx.allclose(out.sum(axis=-2), mx.ones((n, hc)), atol=2e-5).item()
+
+
+def test_upstream_patch_applies_cleanly(tmp_path):
+    import shutil
+    import subprocess
+
+    target = tmp_path / "mlx_lm" / "models" / "deepseek_v41" / "kernels.py"
+    target.parent.mkdir(parents=True)
+    shutil.copy(os.path.join(HERE, "upstream_kernels.py"), target)
+    patch_file = os.path.join(HERE, "upstream_mlx_lm.patch")
+    res = subprocess.run(
+        ["patch", "-p1", "--fuzz=0", "-i", patch_file],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, f"patch failed: {res.stdout}\n{res.stderr}"

@@ -64,21 +64,29 @@ def time_many(
     rounds: int = 7,
     min_iters: int = 8,
 ) -> dict[str, tuple[float, float]]:
-    """Return ``{name: (min_us, median_us)}`` per call for each implementation."""
+    """Return ``{name: (min_us, median_us)}`` per call for each implementation.
+
+    All implementations in a comparison share one identical iteration count per
+    burst and run in alternating order across rounds so sync amortization and
+    clock drift affect every candidate equally.
+    """
     group = max(1, min(256, LIVE_OUTPUT_BYTES // max(1, out_bytes)))
-    iters: dict[str, int] = {}
     samples: dict[str, list[float]] = {k: [] for k in fns}
     with gpu_benchmark_lock():
-        for name, fn in fns.items():
+        pers: list[float] = []
+        for fn in fns.values():
             _burst(fn, sets, max(len(sets), 2), group)  # compile + touch every set
             probe = max(min_iters, min(len(sets), 64))
-            per = _burst(fn, sets, probe, group) / probe
-            n = max(min_iters, int(TARGET_BURST_S / max(per, 1e-7)))
-            if len(sets) > 1:
-                n = max(n, len(sets))  # cover the whole cold ring
-            n = min(n, max(min_iters, int(MAX_BURST_S / max(per, 1e-7))))
-            iters[name] = n
-        for _ in range(rounds):
-            for name, fn in fns.items():
-                samples[name].append(_burst(fn, sets, iters[name], group) / iters[name])
+            pers.append(_burst(fn, sets, probe, group) / probe)
+        fastest = min(pers)
+        slowest = max(pers)
+        shared_n = max(min_iters, int(TARGET_BURST_S / max(fastest, 1e-7)))
+        if len(sets) > 1:
+            shared_n = max(shared_n, len(sets))  # cover the whole cold ring
+        shared_n = min(shared_n, max(min_iters, int(MAX_BURST_S / max(slowest, 1e-7))))
+        items = list(fns.items())
+        for r in range(rounds):
+            order = items if r % 2 == 0 else list(reversed(items))
+            for name, fn in order:
+                samples[name].append(_burst(fn, sets, shared_n, group) / shared_n)
     return {k: (min(v) * 1e6, statistics.median(v) * 1e6) for k, v in samples.items()}

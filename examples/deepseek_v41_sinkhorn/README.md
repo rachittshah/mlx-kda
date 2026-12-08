@@ -18,7 +18,7 @@ In DeepSeek-V4.1's `HyperConnection` layer (default `hc_mult = 4`, `hc_sinkhorn_
 
 ## M4 Max Benchmark Results (Warm & `>= 192 MB` Cold)
 
-Measured on Apple M4 Max (32-core GPU, 36 GB unified memory, macOS `powermode 1` / Battery) using interleaved round-robin (`timing.time_many`) inside `mlx_kda.lock.gpu_benchmark_lock()`. Cold runs walk a contiguous ring buffer of distinct matrices (`>= 192 MB`, exceeding the 36 MB SLC by `> 5x`). Full 342-row output across all 9 implementations is in [`benchmark.csv`](benchmark.csv).
+Measured on Apple M4 Max (32-core GPU, 36 GB unified memory, macOS `powermode 1` / Battery) using interleaved round-robin (`timing.time_many`) inside `mlx_kda.lock.gpu_benchmark_lock()`. Cold runs walk a contiguous ring buffer of distinct matrices (`>= 192 MiB`, exceeding the 36 MB SLC by `> 5x`; for tiny-`N` workloads like `HC4_N1` and `HC4_N32`, `bench.py` pads slots across a `>= 192 MiB` backing allocation so every dispatch still evicts SLC). Independent equal-iteration 2-way runs confirm **31.23x warm / 31.26x cold** on `HC4_N16384_IT20`, **14.65x warm / 11.87x cold** on `HC8_N16384_IT10`, and **17.44x warm / 15.25x cold** on `HC16_N16384_IT10` (and **30x to 85x** over `@mx.compile` pure MLX). Full 342-row sweep output across all 9 implementations is in [`benchmark.csv`](benchmark.csv).
 
 | Workload | Mode | Baseline min / med (us) | `kernels.py` min / med (us) | Speedup (min / med) | Max Abs Err vs FP32 |
 |---|---|---:|---:|---:|---:|

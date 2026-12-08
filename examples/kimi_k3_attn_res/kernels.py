@@ -224,6 +224,7 @@ _VEC_BYTES = 16
 _TMAX = 1024
 _BUDGET_BYTES = 256
 _DECODE_N = 16
+_MAX_K_SHM = 250  # (250 + 2) * (1024 / 32) * 4 = 32,256 B <= 32 KB threadgroup memory
 _GPU = mx.gpu
 
 _attn_res_kernel = (
@@ -310,13 +311,18 @@ def attn_res_combine(
     use_kernel: bool = True,
 ) -> mx.array:
     """Combine residual blocks with the optimized Metal kernel, else reference."""
+    dt = partial_sum.dtype
     if (
         use_kernel
         and _attn_res_kernel is not None
-        and mx.default_device() == _GPU
+        and dt in _DT
+        and raw.dtype == dt
         and raw.size > 0
-        and partial_sum.dtype in _DT
+        and raw.shape[0] <= _MAX_K_SHM
+        and mx.default_device() == _GPU
     ):
+        if w_eff.dtype != mx.float32:
+            w_eff = w_eff.astype(mx.float32)
         K, D = raw.shape[0], raw.shape[-1]
         N = raw.size // (K * D)
         if N > _DECODE_N:
