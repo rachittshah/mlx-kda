@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos-apple-silicon:
+    name: macOS 15 (Apple Silicon, Metal)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The hygiene check audits every commit message, so it needs full history.
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Hygiene check (paths, secrets, AI attribution)
+        run: uv run python scripts/hygiene_check.py
+
+      - name: Report runner GPU
+        run: |
+          uname -m
+          sysctl -n machdep.cpu.brand_string
+          uv run python -c "import mlx.core as mx; print('metal available:', mx.metal.is_available()); print(mx.device_info())"
+
+      - name: Skill installer smoke test
+        run: |
+          export MLX_KDA_SKILL_DIRS="$RUNNER_TEMP/skills-a:$RUNNER_TEMP/skills-b"
+          bash scripts/install_skills.sh --dry-run
+          bash scripts/install_skills.sh
+          bash scripts/install_skills.sh --check
+          bash scripts/install_skills.sh --uninstall
+          if bash scripts/install_skills.sh --check; then echo "check should fail after uninstall"; exit 1; fi
+
+      - name: Tests
+        run: uv run pytest
+
+  linux-portability:
+    name: Ubuntu (import and CPU fallback)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies (no MLX on Linux by default)
+        run: uv sync --locked
+
+      - name: Hygiene check (paths, secrets, AI attribution)
+        run: uv run python scripts/hygiene_check.py
+
+      - name: Core package imports without MLX
+        run: |
+          uv run python -c "import mlx_kda; from mlx_kda.contract import KernelTask, WorkloadSpec, DispatchConfig; from mlx_kda.lock import gpu_benchmark_lock; print('mlx_kda imports ok')"
+
+      - name: CPU fallback with mlx[cpu]
+        run: |
+          uv sync --locked --extra cpu
+          uv run python - <<'EOF'
+          import mlx.core as mx
+          import mlx_kda
+          print("metal available:", mx.metal.is_available())
+          assert not mx.metal.is_available()
+          a = mx.arange(8, dtype=mx.float32)
+          assert mx.allclose(mx.exp(a) / mx.exp(a).sum(), mx.softmax(a)).item()
+          print("mlx cpu backend ok on", mx.default_device())
+          EOF
+
+      - name: Shell lint for the installer
+        run: bash -n scripts/install_skills.sh
