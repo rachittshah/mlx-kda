@@ -38,6 +38,8 @@ body:
         - M4 Pro
         - M4 Max
         - M5
+        - M5 Pro
+        - M5 Max
         - Other or several
     validations:
       required: true
@@ -63,7 +65,7 @@ body:
     id: model
     attributes:
       label: Model and layer where it hurts
-      description: Which mlx-lm model, which layer, and whether the pain is in prefill or decode. Include how you know (a trace, a timing breakdown, tokens per second before and after removing the op).
+      description: Which mlx-lm model (for example Qwen3.5-2B/4B/9B, kev-9b, Qwen4-35B-A3B, Gemma-4-E2B/E4B, Kimi-K3 or DeepSeek-V4.1), which layer, and whether the pain is in prefill or decode. Include how you know (a trace, a timing breakdown, tokens per second before and after removing the op).
       placeholder: |
         mlx-community/Qwen3.5-9B-4bit, the 24 GatedDeltaNet layers (3 of every 4 blocks), decode at batch 1.
         Stubbing out gated_delta_update raises decode from X to Y tok/s, so the kernel costs about Z% of each token.

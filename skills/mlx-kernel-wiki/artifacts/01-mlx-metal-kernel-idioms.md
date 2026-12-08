@@ -77,7 +77,7 @@ Use these exact names in the body. MLX declares each one with the type shown whe
 
 ## The grid counts threads
 
-`grid=(gx, gy, gz)` is the total number of threads in each dimension, the same as Metal `dispatchThreads`. A CUDA port that passes the number of blocks launches far too few threads. MLX allows a grid that is not a multiple of the threadgroup; the last threadgroup is partial. This block counts how many threads actually ran:
+`grid=(gx, gy, gz)` is the total number of threads in each dimension, the same as Metal `dispatchThreads`. A CUDA port that passes the number of blocks launches far too few threads. MLX allows a grid that is not a multiple of the threadgroup; the last threadgroup is partial. This block counts how many threads ran:
 
 ```python
 import mlx.core as mx

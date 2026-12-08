@@ -19,11 +19,11 @@ Skills to load
 
 Steps
 
-1. Scaffold. Run `uv run mlx-kda init [TASK_NAME]` if `examples/[TASK_NAME]/` does not exist. Copy the upstream kernel verbatim into `baseline.py` and write a pure float32 `reference` function next to it. Fill in `task.py` so `get_task()` returns a `KernelTask` with every workload, `estimate_bytes` and `estimate_flops`.
+1. Scaffold. Run `uv run mlx-kda init [TASK_NAME] --dir examples` if `examples/[TASK_NAME]/` does not exist. Copy the upstream kernel verbatim into `baseline.py` and write a pure float32 `reference` function next to it. Fill in `task.py` so `get_task()` returns a `KernelTask` with every workload, `estimate_bytes` and `estimate_flops`.
 
 2. Baseline facts. Run `uv run mlx-kda verify examples/[TASK_NAME] --fn baseline` on the baseline itself, then `uv run mlx-kda profile examples/[TASK_NAME] --json --out runs/[TASK_NAME]-baseline.json`. Record the warm and cold latency, achieved cold GB/s against the DRAM peak, threadgroups launched versus GPU cores, and `max_total_threads_per_threadgroup` for the baseline pipeline.
 
-3. Draft. Write `docs/draft.md`: what the kernel computes, the bytes it must move, the bytes it actually moves, the diagnosis tags the profiler raised, and three to five hypotheses ranked by expected cold speedup. Each hypothesis names the hardware reason (for example "decode launches 1 threadgroup on 1 of 32 cores").
+3. Draft. Write `docs/draft.md`: what the kernel computes, the bytes it must move, the bytes the baseline moves, the diagnosis tags the profiler raised, and three to five hypotheses ranked by expected cold speedup. Each hypothesis names the hardware reason (for example "decode launches 1 threadgroup on 1 of 32 cores").
 
 4. Plan. Turn the draft into `docs/plan.md`: an ordered list of small candidates, each with one change, the measurement that would confirm it, and the condition that would make you drop it. Stop and show me the plan before you write kernel code.
 

@@ -212,9 +212,9 @@ The check: gate 2 runs the candidate on strided, non-contiguous inputs and compa
 
 How it looks: a `float4` candidate rounds the vector count up with `(n + 3) / 4` so it needs no scalar tail. At `n = 4101` the result is still correct in a plain test.
 
-Why it fools a naive benchmark: the last vector reads 3 floats past the end of the array. Those bytes belong to allocator padding, which held values that left the sum unchanged in this test. In a model the next bytes can belong to another tensor, and the error appears only there.
+Why it fools a naive benchmark: the last vector reads 3 floats past the end of the array. In a fresh process those bytes sit in zeroed allocator padding, so the extra reads add 0 and the sum looks right. Once the allocator recycles memory from earlier tensors, or another array sits adjacent to it, those 3 floats hold unrelated values and corrupt the result.
 
-The NaN canary makes the over-read visible: allocate a larger buffer, fill everything past `n` with NaN, and pass the view `big[:n]`. A contiguous slice is passed without a copy, so the kernel sees the same memory with NaN right after the last valid element.
+The NaN canary makes the over-read fail every time: allocate a larger buffer, fill everything past `n` with NaN, and pass the view `big[:n]`. A contiguous slice is passed without a copy, so the kernel sees the same memory with NaN right after the last valid element.
 
 ```python
 import mlx.core as mx
@@ -250,13 +250,15 @@ def sum4(kernel, x):
 with gpu_benchmark_lock():
     n = 4101
     x = mx.random.normal((n,))
-    plain = {k: mx.allclose(sum4(kern, x), x.sum(), rtol=1e-4).item() for k, kern in kernels.items()}
-    big = mx.concatenate([x, mx.full((64,), mx.nan)])     # NaN canary after the last element
-    mx.eval(big)
-    canary = {k: not mx.isnan(sum4(kern, big[:n])).item() for k, kern in kernels.items()}
-    print("plain:", plain, "canary:", canary)
-    assert plain["bad"] and plain["good"]                 # the plain test misses the bug
-    assert canary["good"] and not canary["bad"]           # the canary catches it
+    # Zeroed padding mimics a fresh OS page in an isolated test; NaN padding is gate 3's canary.
+    zero_pad = mx.concatenate([x, mx.zeros((64,))])
+    nan_pad = mx.concatenate([x, mx.full((64,), mx.nan)])
+    mx.eval(zero_pad, nan_pad)
+    zero_ok = {k: mx.allclose(sum4(kern, zero_pad[:n]), x.sum(), rtol=1e-4).item() for k, kern in kernels.items()}
+    canary_ok = {k: not mx.isnan(sum4(kern, nan_pad[:n])).item() for k, kern in kernels.items()}
+    print("zero_pad:", zero_ok, "canary:", canary_ok)
+    assert zero_ok["bad"] and zero_ok["good"]             # zeroed padding hides the bug
+    assert canary_ok["good"] and not canary_ok["bad"]     # the canary catches it
 ```
 
 The check: gate 3 uses out-of-bounds NaN canary guards, the same idea as the reproducer: NaN right after the valid data, and a failure on any NaN in the output. A canary only finds an over-read when the size leaves a tail, so include sizes with `n % 4` equal to 1, 2 and 3 in the workloads. Write the tail as a scalar loop, as in artifact 04.

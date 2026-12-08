@@ -24,7 +24,7 @@ target="all"
 dry_run=0
 
 usage() {
-  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
@@ -35,8 +35,12 @@ while [[ $# -gt 0 ]]; do
     --copy) method="copy" ;;
     --link) method="link" ;;
     --target)
+      if [[ $# -lt 2 ]]; then
+        echo "missing value for --target (use claude, agents or all)" >&2
+        exit 2
+      fi
       shift
-      target="${1:-}"
+      target="$1"
       ;;
     --target=*) target="${1#--target=}" ;;
     -h|--help) usage; exit 0 ;;

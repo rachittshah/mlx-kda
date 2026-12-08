@@ -85,19 +85,22 @@ DRAM bandwidth figures are Apple's published values. The FP32 column is computed
 | M2 Max | 30 / 38 | 400 | 10.7 / 13.6 | 48 |
 | M2 Ultra | 60 / 76 | 800 | 21.5 / 27.2 | 96 |
 | M3 | 8 / 10 | 100 | 2.8 / 3.5 | 8 |
-| M3 Pro | 14 / 18 | 150 | 4.9 / 6.4 | 24 |
-| M3 Max, 30-core GPU | 30 | 300 | 10.6 | 48 |
+| M3 Pro | 14 / 18 | 150 | 4.9 / 6.4 | 18 |
+| M3 Max, 30-core GPU | 30 | 300 | 10.6 | 36 |
 | M3 Max, 40-core GPU | 40 | 400 | 14.1 | 48 |
 | M3 Ultra | 60 / 80 | 819 | 21.2 / 28.3 | 96 |
 | M4 | 8 / 10 | 120 | 3.3 / 4.1 | 8 |
 | M4 Pro | 16 / 20 | 273 | 7.4 / 9.2 | 24 |
 | M4 Max, 32-core GPU | 32 | 410 | 14.7 | 36 |
 | M4 Max, 40-core GPU | 40 | 546 | 18.4 | 48 |
-| M5 | 10 | 153 | 4.1 | 8 (assumed) |
+| M5 | 8 / 10 | 153 | 3.3 / 4.1 | 8 |
+| M5 Pro (estimate) | 16 / 20 | 307 | 6.6 / 8.3 | 24 |
+| M5 Max, 32-core GPU (estimate) | 32 | 460 | 13.4 | 36 |
+| M5 Max, 40-core GPU (estimate) | 40 | 614 | 16.8 | 48 |
 
-Two chips come in bandwidth variants that share a name. The M3 Max has 300 GB/s with the 30-core GPU and 400 GB/s with the 40-core GPU. The M4 Max has 410 GB/s with the 32-core GPU and 546 GB/s with the 40-core GPU. Always record the GPU core count next to a roofline percentage. A kernel that moves 205 GB/s is at 50% on one M4 Max and 38% on the other.
+Three chips come in bandwidth variants that share a name. The M3 Max has 300 GB/s with the 30-core GPU and 400 GB/s with the 40-core GPU. The M4 Max has 410 GB/s with the 32-core GPU and 546 GB/s with the 40-core GPU. The M5 Max follows the same 32-core versus 40-core split in the spec table. Always record the GPU core count next to a roofline percentage. A kernel that moves 205 GB/s is at 50% on one M4 Max and 38% on the other.
 
-Apple does not publish SLC sizes. The values above are commonly cited estimates from die photos and microbenchmarks: about 8 MB on base chips, 24 MB on Pro, 48 MB on Max and 96 MB on Ultra. This project treats the 32-core M4 Max as 36 MB. The M5 value is a placeholder. The harness may carry different estimates for some SKUs, so read `slc_bytes` from `mlx-kda hardware --json` to see what it used.
+Apple does not publish SLC sizes. The values above match `mlx-kda hardware` and scale with memory bus width: about 8 MB on base chips, 18 to 24 MB on Pro, 36 to 48 MB on Max and 96 MB on Ultra. Binned SKUs with narrower buses (M3 Pro, 30-core M3 Max, 32-core M4 Max) carry correspondingly smaller SLC estimates. The M5 Pro and M5 Max rows are estimates until measured on hardware; check `spec.source` and `slc_bytes` from `mlx-kda hardware --json` to see what the harness used.
 
 The estimates do not need to be exact. A cold ring must exceed 3x the SLC, and the harness uses `max(160 MB, 3 x SLC)`. On the 32-core M4 Max that is `max(160, 108)`, so 160 MB. Even if the true SLC were 48 MB, the ring would still be more than 3x larger.
 

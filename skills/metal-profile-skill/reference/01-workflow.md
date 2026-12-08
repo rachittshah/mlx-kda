@@ -143,7 +143,7 @@ Apple Silicon has one GPU and one memory bus, shared by every process. Two bench
 
 - `mlx-kda profile` and `mlx-kda verify` take the benchmark lock themselves. Never start a second one in another terminal to save time. The second one only waits for the first.
 - The lock is an exclusive `flock` on a file named `mlx-kda-gpu.lock` in the system temp folder (`tempfile.gettempdir()`). Set `MLX_KDA_GPU_LOCK` to move it. All agents on the machine must use the same path.
-- Wrap any timing you write yourself in the same lock. Take it once, around the whole measurement. Nesting a second `with gpu_benchmark_lock():` inside the first can deadlock on versions where the lock is not re-entrant.
+- Wrap any timing you write yourself in the same lock. Take it once around the whole measurement. (`mlx_kda.lock.gpu_benchmark_lock()` is re-entrant within one thread, though keeping a single outer `with` block avoids surprises across processes.)
 - The lock only coordinates processes that ask for it. A browser tab or a model server ignores it, so close those.
 
 When you need a quick comparison outside the profiler, use this pattern. It mirrors the harness: warm up for 50 ms, queue several calls, evaluate once, divide.

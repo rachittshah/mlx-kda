@@ -43,7 +43,7 @@ x = mx.random.normal((4096,))
 assert mx.allclose(mod.run(x), k.run(x)).item()
 ```
 
-If your task uses a multi-dispatch candidate that cannot be captured by `Task.metadata["export"]`, copy your self-contained candidate into `kernel.py` and `build/mlx-metal/__init__.py` while keeping the `MLX_KDA_FORCE_NO_METAL` fallback, and refresh the `digest` inside `build/mlx-metal/metadata.json`.
+If your task uses a multi-dispatch candidate that cannot be captured by `KernelTask.metadata["export"]`, copy your self-contained candidate into `kernel.py` and `build/mlx-metal/__init__.py` while keeping the `MLX_KDA_FORCE_NO_METAL` fallback, and refresh the `digest` inside `build/mlx-metal/metadata.json`.
 
 ## Packaging details for Hugging Face `kernels` (`build/mlx-metal/`)
 
@@ -67,7 +67,7 @@ Field notes:
 - `id` becomes the module name in `sys.modules`. Include a short hash of the source so two versions of the same kernel do not collide.
 - `python-depends` is required even when empty; omitting it raises `missing field python-depends`.
 - `backend.type` must be `"metal"` for `mlx-metal` (and `mlx-kda export-hf` also writes `"archs"`).
-- `export-hf` adds a `"digest"` block computed from `__init__.py` (`kernels._rust.Digest.hash_variant(DigestAlgorithm.SHA256, "dist/my_kernel/build/mlx-metal")`). Without `"digest"`, `kernels` logs a warning and still imports the module.
+- `export-hf` adds a `"digest"` block computed from `__init__.py` (matching `kernels._rust.Digest.hash_variant(kernels._rust.DigestAlgorithm.SHA256, "dist/my_kernel/build/mlx-metal")`). Without `"digest"`, `kernels` logs a warning and still imports the module.
 
 A minimal `build/mlx-metal/__init__.py` with a cached `metal_kernel` and a non-Metal fallback:
 

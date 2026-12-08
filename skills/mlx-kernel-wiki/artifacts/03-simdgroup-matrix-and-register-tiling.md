@@ -211,7 +211,7 @@ with gpu_benchmark_lock():
 
 ## Extending the recurrence
 
-The same layout carries over to the gated delta rule. mlx-lm 0.32.2 (`mlx_lm/models/gated_delta.py`) keeps one `[Dv, Dk]` state row per simdgroup with `Dk / 32` floats per lane, and runs this order per step:
+The same layout carries over to the gated delta rule used in `Qwen3.5-2B/4B/9B`, `kev-9b` and `Kimi-Linear`. `mlx-lm` 0.32.2 (`mlx_lm/models/gated_delta.py`) keeps one `[Dv, Dk]` state row per simdgroup with `Dk / 32` floats per lane, and runs this order per step:
 
 ```text
 S     = g_t * S

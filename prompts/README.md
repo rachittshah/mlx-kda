@@ -16,7 +16,7 @@ Replace every `[BRACKETED]` field before you paste. The fields that matter most:
 
 ## Context you can add
 
-The agent reads `CLAUDE.md` at the repo root for project rules. If the kernel came from a wishlist issue, paste the issue link and the baseline snippet into the prompt too. If you have a `.gputrace` capture from Xcode or `MTL_CAPTURE_ENABLED=1`, tell the agent where it is; `metal-profile-skill` covers how to read it without opening Xcode.
+The agent reads `CLAUDE.md` at the repo root for project rules. Typical `mlx-lm 0.32.2` targets include GatedDeltaNet layers (`Qwen3.5-2B/4B/9B`, `kev-9b`, `Kimi-Linear`), attention residual combines (`Kimi-K3`), Sinkhorn routing (`DeepSeek-V4.1`), MoE blocks (`Qwen4-35B-A3B`), and compact edge models (`Gemma-4-E2B/E4B`). If the kernel came from a wishlist issue, paste the issue link and the baseline snippet into the prompt too. If you have a `.gputrace` capture from Xcode or `MTL_CAPTURE_ENABLED=1`, tell the agent where it is; `metal-profile-skill` covers how to read it without opening Xcode.
 
 ## Writing a new prompt
 

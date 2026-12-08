@@ -9,7 +9,7 @@ Merging this PR records the request. Agent logs, candidates and benchmark result
 
 ## Request
 
-Kernel: <!-- e.g. attn_res_combine in mlx_lm/models/kimi_k3.py -->
+Kernel: <!-- e.g. _attn_res_combine in mlx_lm/models/kimi_k3.py -->
 Folder: `requests/<github-username>-<kernel-name>/`
 
 ## Hardware

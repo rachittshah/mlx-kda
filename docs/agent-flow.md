@@ -20,7 +20,7 @@ flowchart LR
 
 ## The task directory
 
-Every kernel lives in its own folder under `examples/`. `mlx-kda init <name>` creates the skeleton. A finished folder looks like this:
+Every kernel lives in its own folder under `examples/`. `mlx-kda init <name> --dir examples` creates the skeleton. A finished folder looks like this:
 
 | File | What it holds |
 | --- | --- |

@@ -38,7 +38,7 @@ jobs:
         run: |
           uname -m
           sysctl -n machdep.cpu.brand_string
-          uv run python -c "import mlx.core as mx; print('metal available:', mx.metal.is_available()); print(mx.device_info())"
+          uv run python -c "import mlx.core as mx; avail = mx.metal.is_available(); print('metal available:', avail); print(mx.device_info(mx.gpu if avail else mx.cpu))"
 
       - name: Skill installer smoke test
         run: |
