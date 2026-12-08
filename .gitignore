@@ -1,0 +1,33 @@
+# Python / uv
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Compiled native shims & Metal captures
+*.so
+*.dylib
+*.o
+*.metallib
+*.air
+*.gputrace/
+*.trace/
+
+# KDA runtime & scratch artifacts
+runs/
+outputs/
+profile/*.gputrace/
+.mlx-kda-cache/
+.worktrees/
+
+# macOS / Editor
+.DS_Store
+.idea/
+.vscode/
+*.swp

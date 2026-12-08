@@ -1,0 +1,44 @@
+[project]
+name = "mlx-kda"
+version = "0.1.0"
+description = "Kernel Design Agents for Apple Silicon and MLX: zero-Xcode Metal hardware profiler, SLC-cold roofline verifier, and agent skills."
+readme = "README.md"
+license = "MIT"
+authors = [
+    { name = "Rachitt Shah" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "mlx>=0.32.5; sys_platform == 'darwin'",
+    "mlx-lm>=0.32.2; sys_platform == 'darwin'",
+    "numpy>=2.0.0",
+    "rich>=13.7.0",
+    "typer>=0.15.0",
+]
+
+[project.optional-dependencies]
+cuda = ["mlx[cuda12]>=0.32.5"]
+cpu = ["mlx[cpu]>=0.32.5"]
+hub = ["kernels>=0.19.0", "huggingface-hub>=1.0.0"]
+
+[project.scripts]
+mlx-kda = "mlx_kda.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/rachittshah/mlx-kda"
+Repository = "https://github.com/rachittshah/mlx-kda"
+Issues = "https://github.com/rachittshah/mlx-kda/issues"
+
+[build-system]
+requires = ["uv_build>=0.10.0,<0.15.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[dependency-groups]
+dev = [
+    "nbformat>=5.10.0",
+    "pytest>=8.0.0",
+]
