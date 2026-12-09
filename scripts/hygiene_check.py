@@ -10,6 +10,7 @@ Fails non-zero if any git-tracked file or git commit message contains:
 
 from __future__ import annotations
 
+import hashlib
 import re
 import subprocess
 import sys
@@ -17,16 +18,39 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-# Build sensitive patterns dynamically so this file itself stays clean.
+# Patterns are structured so this file scans itself cleanly with zero plaintext denylist leaks.
 FORBIDDEN_CONTENT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("local macOS user path", re.compile(r"/Users/(?!you\b|username\b|runner\b)[A-Za-z0-9._-]+")),
     ("Anthropic API key", re.compile(r"sk-ant-[A-Za-z0-9_-]{10,}")),
     ("OpenAI API key", re.compile(r"sk-(?:proj-)?[A-Za-z0-9]{20,}")),
     ("GitHub personal token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b")),
     ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b")),
-    ("Private internal project leak", re.compile(r"railhead-(?:system1|17m)|transfrm-private|curator-vm|bank\.db", re.I)),
-    ("Personal/work email leak", re.compile(r"[A-Za-z0-9._%+-]+@transfrm\.in|rachitt01@gmail\.com", re.I)),
+    (
+        "email address leak",
+        re.compile(
+            r"\b[A-Za-z0-9._%+-]+@(?!users\.noreply\.github\.com\b|example\.(?:com|org)\b)"
+            r"[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
+            re.I,
+        ),
+    ),
 ]
+
+# Truncated SHA-256 hashes of private workspace/project identifiers (lowercase).
+FORBIDDEN_TOKEN_HASHES: frozenset[str] = frozenset(
+    {
+        "85c0be0f56dcf939",
+        "45a795a876e87869",
+        "f8a755247ca583a7",
+        "52daa8dbd816ac4a",
+        "1b5b42e129f394e9",
+        "0938fa4a8c43f730",
+        "41361d8f49d51dc7",
+        "147e12317a472711",
+        "57b67f1e85aa6be6",
+        "60f0a096e99e9a8f",
+    }
+)
+_TOKEN_RE = re.compile(r"[A-Za-z0-9]+(?:[-_.][A-Za-z0-9]+)*")
 
 FORBIDDEN_COMMIT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("AI Co-Authored-By line", re.compile(r"co-authored-by:.*(?:claude|anthropic|openai|codex|gemini|cursor|noreply)", re.I)),
@@ -46,13 +70,25 @@ def _git(*args: str) -> str:
     return res.stdout
 
 
+def _scan_text(source: str, text: str) -> list[str]:
+    errors: list[str] = []
+    for label, pat in FORBIDDEN_CONTENT_PATTERNS:
+        for m in pat.finditer(text):
+            line_no = text.count("\n", 0, m.start()) + 1
+            errors.append(f"{source}:{line_no}: forbidden {label} ({m.group(0)!r})")
+    for m in _TOKEN_RE.finditer(text):
+        tok = m.group(0)
+        digest = hashlib.sha256(tok.lower().encode("utf-8")).hexdigest()[:16]
+        if digest in FORBIDDEN_TOKEN_HASHES:
+            line_no = text.count("\n", 0, m.start()) + 1
+            errors.append(f"{source}:{line_no}: forbidden private identifier ({tok!r})")
+    return errors
+
+
 def check_tracked_files() -> list[str]:
     errors: list[str] = []
     files = [f for f in _git("ls-files").splitlines() if f.strip()]
-    self_rel = Path(__file__).resolve().relative_to(REPO_ROOT).as_posix()
     for rel in files:
-        if rel == self_rel:
-            continue
         p = REPO_ROOT / rel
         if not p.is_file():
             continue
@@ -60,10 +96,7 @@ def check_tracked_files() -> list[str]:
             text = p.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        for label, pat in FORBIDDEN_CONTENT_PATTERNS:
-            for m in pat.finditer(text):
-                line_no = text.count("\n", 0, m.start()) + 1
-                errors.append(f"{rel}:{line_no}: forbidden {label} ({m.group(0)!r})")
+        errors.extend(_scan_text(rel, text))
     return errors
 
 
@@ -85,9 +118,7 @@ def check_commit_history() -> list[str]:
         for label, pat in FORBIDDEN_COMMIT_PATTERNS:
             if pat.search(body):
                 errors.append(f"commit {sha[:8]}: forbidden {label}")
-        for label, pat in FORBIDDEN_CONTENT_PATTERNS:
-            if pat.search(body):
-                errors.append(f"commit {sha[:8]}: forbidden {label} in commit message")
+        errors.extend(_scan_text(f"commit {sha[:8]}", body))
     return errors
 
 
