@@ -34,8 +34,8 @@ requires = ["uv_build>=0.10.0,<0.15.0"]
 build-backend = "uv_build"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["src"]
+testpaths = ["tests", "examples"]
+pythonpath = ["src", "examples"]
 addopts = "-q"
 
 [dependency-groups]

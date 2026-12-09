@@ -9,9 +9,10 @@ from typing import Any, Mapping
 import mlx.core as mx
 
 _HERE = Path(__file__).resolve().parent
+_EXAMPLES = _HERE.parent
 _SRC = _HERE.parents[1] / "src"
-if str(_HERE) not in sys.path:
-    sys.path.insert(0, str(_HERE))
+if str(_EXAMPLES) not in sys.path:
+    sys.path.insert(0, str(_EXAMPLES))
 try:
     from mlx_kda.contract import DispatchConfig, KernelTask, WorkloadSpec  # noqa: E402
 except ImportError:  # pragma: no cover
@@ -19,8 +20,16 @@ except ImportError:  # pragma: no cover
         sys.path.append(str(_SRC))
     from mlx_kda.contract import DispatchConfig, KernelTask, WorkloadSpec  # noqa: E402
 
-from baseline import baseline_gated_delta, make_inputs, reference_gated_delta  # noqa: E402
-from kernels import build_dispatch_msl, gated_delta_kda  # noqa: E402
+if __package__:
+    from .baseline import baseline_gated_delta, make_inputs, reference_gated_delta
+    from .kernels import build_dispatch_msl, gated_delta_kda
+else:
+    from gated_delta_kda.baseline import (  # noqa: E402
+        baseline_gated_delta,
+        make_inputs,
+        reference_gated_delta,
+    )
+    from gated_delta_kda.kernels import build_dispatch_msl, gated_delta_kda  # noqa: E402
 
 _MSL_DTYPE = {"float32": "float", "float16": "half", "bfloat16": "bfloat16_t"}
 

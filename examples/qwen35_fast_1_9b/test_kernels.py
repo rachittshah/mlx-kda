@@ -18,10 +18,12 @@ import numpy as np
 import pytest
 
 _HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(_HERE))
-sys.path.insert(0, str(_HERE.parents[1] / "src"))
+if str(_HERE.parent) not in sys.path:
+    sys.path.insert(0, str(_HERE.parent))
+if str(_HERE.parents[1] / "src") not in sys.path:
+    sys.path.insert(0, str(_HERE.parents[1] / "src"))
 
-from kernels import (  # noqa: E402
+from qwen35_fast_1_9b.kernels import (  # noqa: E402
     fused_conv1d_silu_qknorm_step,
     fused_rmsnorm_silu_gate,
     reference_conv1d_silu_qknorm_fp32,

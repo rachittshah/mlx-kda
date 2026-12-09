@@ -10,13 +10,12 @@ import numpy as np
 import pytest
 
 HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:
-    sys.path.insert(0, str(HERE))
+EXAMPLES_DIR = HERE.parent
+if str(EXAMPLES_DIR) not in sys.path:
+    sys.path.insert(0, str(EXAMPLES_DIR))
 
-import baseline  # noqa: E402
-import bench  # noqa: E402
-import kernels  # noqa: E402
-import task as task_mod  # noqa: E402
+from gated_delta_kda import baseline, bench, kernels  # noqa: E402
+from gated_delta_kda import task as task_mod  # noqa: E402
 
 
 def _check_close(y, s, yr, sr, dtype_name: str, y_atol: float | None = None, s_atol: float = 1e-4):

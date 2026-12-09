@@ -9,24 +9,37 @@ from typing import Any, Mapping
 import mlx.core as mx
 
 _HERE = Path(__file__).resolve().parent
+_EXAMPLES = _HERE.parent
 _SRC = _HERE.parents[1] / "src"
-if str(_HERE) not in sys.path:
-    sys.path.insert(0, str(_HERE))
+if str(_EXAMPLES) not in sys.path:
+    sys.path.insert(0, str(_EXAMPLES))
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
 from mlx_kda.contract import DispatchConfig, KernelTask, WorkloadSpec  # noqa: E402
 
-from kernels import (  # noqa: E402
-    _HEADER,
-    _build_conv_msl,
-    fused_conv1d_silu_qknorm_step,
-    fused_rmsnorm_silu_gate,
-    reference_conv1d_silu_qknorm_fp32,
-    reference_rmsnorm_silu_gate_fp32,
-    stock_conv1d_silu_qknorm,
-    stock_rmsnorm_silu_gate,
-)
+if __package__:
+    from .kernels import (
+        _HEADER,
+        _build_conv_msl,
+        fused_conv1d_silu_qknorm_step,
+        fused_rmsnorm_silu_gate,
+        reference_conv1d_silu_qknorm_fp32,
+        reference_rmsnorm_silu_gate_fp32,
+        stock_conv1d_silu_qknorm,
+        stock_rmsnorm_silu_gate,
+    )
+else:
+    from qwen35_fast_1_9b.kernels import (  # noqa: E402
+        _HEADER,
+        _build_conv_msl,
+        fused_conv1d_silu_qknorm_step,
+        fused_rmsnorm_silu_gate,
+        reference_conv1d_silu_qknorm_fp32,
+        reference_rmsnorm_silu_gate_fp32,
+        stock_conv1d_silu_qknorm,
+        stock_rmsnorm_silu_gate,
+    )
 
 _DTYPE_MAP = {
     "bfloat16": mx.bfloat16,
