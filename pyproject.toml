@@ -1,7 +1,7 @@
 [project]
 name = "mlx-kda"
-version = "0.1.0"
-description = "Kernel Design Agents for Apple Silicon and MLX: zero-Xcode Metal hardware profiler, SLC-cold roofline verifier, and agent skills."
+version = "0.2.0"
+description = "General-purpose Metal kernel design, 6-gate verification, and DRAM-cold roofline profiling for Apple Silicon and MLX."
 readme = "README.md"
 license = "MIT"
 authors = [
@@ -25,7 +25,7 @@ hub = ["kernels>=0.19.0", "huggingface-hub>=1.0.0"]
 mlx-kda = "mlx_kda.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/rachittshah/mlx-kda"
+Homepage = "https://rachittshah.github.io/mlx-kda/"
 Repository = "https://github.com/rachittshah/mlx-kda"
 Issues = "https://github.com/rachittshah/mlx-kda/issues"
 
