@@ -45,6 +45,10 @@ class KernelTask:
     estimate_flops: Callable[[Mapping[str, Any]], int]
     atol: float = 1e-3
     rtol: float = 1e-3
+    supports_grad: bool = False
+    grad_argnums: Sequence[int] | None = None
+    grad_atol: float | None = None
+    grad_rtol: float | None = None
     baseline_dispatch: Callable[[Mapping[str, Any]], DispatchConfig | None] | None = None
     candidate_dispatch: Callable[[Mapping[str, Any]], DispatchConfig | None] | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
