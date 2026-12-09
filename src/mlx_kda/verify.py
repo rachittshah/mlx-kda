@@ -25,6 +25,7 @@ from typing import Any, Callable, Iterable, Sequence
 from mlx_kda.contract import KernelTask, WorkloadSpec
 
 GATE_NAMES = ("accuracy", "strided", "canary", "special_values", "determinism")
+ALL_GATE_NAMES = (*GATE_NAMES, "vjp_grad")
 
 
 # ---------------------------------------------------------------------------
@@ -703,6 +704,151 @@ def gate_determinism(
     return GateResult(gate=gate, passed=passed, details=details, message=msg)
 
 
+def gate_vjp_grad(
+    task: KernelTask,
+    seeds: Sequence[int] = (0, 1),
+    workloads: Iterable[str | WorkloadSpec] | None = None,
+    fn_under_test: Callable[..., Any] | None = None,
+    fd_eps: float = 1e-3,
+) -> GateResult:
+    """Gate 6: verify custom backward VJP gradients against FP32 autodiff and finite differences."""
+    gate = "vjp_grad"
+    if not _has_mlx():
+        return _skipped(gate, "MLX is not installed")
+    mx = _mx()
+    fn = fn_under_test or task.candidate_fn
+    atol = task.grad_atol if task.grad_atol is not None else max(task.atol * 5.0, 1e-4)
+    rtol = task.grad_rtol if task.grad_rtol is not None else max(task.rtol * 5.0, 1e-3)
+    details: dict[str, Any] = {"atol": atol, "rtol": rtol, "cases": [], "max_abs_err": 0.0, "max_fd_err": 0.0}
+    seed0 = seeds[0] if seeds else 0
+
+    try:
+        selected = _select_workloads(task, workloads, include_holdout=True)
+        any_float_inputs = False
+        for w in selected:
+            for s in seeds:
+                inputs = list(task.make_inputs(w.params, s))
+                _eval(inputs)
+                if task.grad_argnums is not None:
+                    diff_idxs = [int(i) for i in task.grad_argnums]
+                else:
+                    diff_idxs = [i for i, x in enumerate(inputs) if _is_float(x)]
+                if not diff_idxs:
+                    continue
+                any_float_inputs = True
+                case: dict[str, Any] = {"workload": w.name, "seed": int(s), "diff_argnums": diff_idxs}
+                try:
+                    cand_outs = _run_fn(fn, inputs)
+                    out_idxs = [j for j, o in enumerate(cand_outs) if _is_float(o)]
+                    if not out_idxs:
+                        case.update(passed=False, error="function returned no floating-point mx.array outputs")
+                        details["cases"].append(case)
+                        continue
+
+                    cotangents = [
+                        mx.random.normal(cand_outs[j].shape, key=mx.random.key(int(s) * 97 + j + 11)).astype(
+                            cand_outs[j].dtype
+                        )
+                        for j in out_idxs
+                    ]
+                    _eval(cotangents)
+
+                    def _cand_wrapped(*primals):
+                        full = list(inputs)
+                        for idx, p in zip(diff_idxs, primals):
+                            full[idx] = p
+                        res = _as_list(fn(*full))
+                        return tuple(res[j] for j in out_idxs)
+
+                    ref_base = list(_ref_inputs(task, inputs))
+                    cotangents_f32 = [c.astype(mx.float32) for c in cotangents]
+
+                    def _ref_wrapped(*primals_f32):
+                        full = list(ref_base)
+                        for idx, p in zip(diff_idxs, primals_f32):
+                            full[idx] = p
+                        res = _as_list(task.reference_fn(*full))
+                        return tuple(res[j].astype(mx.float32) for j in out_idxs)
+
+                    _, cand_vjps = mx.vjp(_cand_wrapped, [inputs[i] for i in diff_idxs], cotangents)
+                    _, ref_vjps = mx.vjp(
+                        _ref_wrapped,
+                        [inputs[i].astype(mx.float32) for i in diff_idxs],
+                        cotangents_f32,
+                    )
+                    _eval(cand_vjps)
+                    _eval(ref_vjps)
+
+                    cmp = compare_outputs(cand_vjps, ref_vjps, atol=atol, rtol=rtol)
+                    details["max_abs_err"] = max(details["max_abs_err"], cmp["max_abs_err"])
+                    ok = _ok(cmp)
+                    case.update(vjp_compare=cmp)
+
+                    # Central finite-difference directional derivative check on first seed.
+                    # Perturb up to 64 sampled coordinates so step size stays ~1e-4 >> FP32 ULP even on 1M+ tensors,
+                    # and take (po - no) elementwise in float64 to avoid large-sum catastrophic cancellation.
+                    if int(s) == int(seed0):
+                        import numpy as np
+
+                        rng = np.random.default_rng(7919 + int(s))
+                        raw_np_dirs = []
+                        norm_sq = 0.0
+                        for i in diff_idxs:
+                            shp = tuple(int(dim) for dim in inputs[i].shape)
+                            n_elem = int(np.prod(shp)) if shp else 1
+                            flat = np.zeros(n_elem, dtype=np.float32)
+                            k_active = min(64, n_elem)
+                            chosen = rng.choice(n_elem, size=k_active, replace=False)
+                            vals = rng.standard_normal(k_active).astype(np.float32)
+                            flat[chosen] = vals
+                            norm_sq += float(np.sum(vals.astype(np.float64) ** 2))
+                            raw_np_dirs.append(flat.reshape(shp))
+                        inv_norm = float(1.0 / max(math.sqrt(norm_sq), 1e-12))
+                        dirs = [mx.array(arr * inv_norm, dtype=mx.float32) for arr in raw_np_dirs]
+
+                        pos_outs = _ref_wrapped(
+                            *[inputs[i].astype(mx.float32) + fd_eps * d for i, d in zip(diff_idxs, dirs)]
+                        )
+                        neg_outs = _ref_wrapped(
+                            *[inputs[i].astype(mx.float32) - fd_eps * d for i, d in zip(diff_idxs, dirs)]
+                        )
+                        _eval(list(pos_outs) + list(neg_outs))
+                        fd_num = 0.0
+                        for po, no, co in zip(pos_outs, neg_outs, cotangents_f32):
+                            diff64 = _to_np32(po).astype(np.float64) - _to_np32(no).astype(np.float64)
+                            fd_num += float(np.sum(diff64 * _to_np32(co).astype(np.float64)))
+                        fd_slope = fd_num / (2.0 * fd_eps)
+                        cand_slope = sum(
+                            float(np.sum(_to_np32(g).astype(np.float64) * _to_np32(d).astype(np.float64)))
+                            for g, d in zip(cand_vjps, dirs)
+                        )
+                        fd_err = abs(cand_slope - fd_slope)
+                        fd_tol = max(atol * 10.0, 2e-3, rtol * 10.0 * max(abs(fd_slope), 1.0))
+                        details["max_fd_err"] = max(details["max_fd_err"], fd_err)
+                        case.update(fd_slope=fd_slope, cand_slope=cand_slope, fd_abs_err=fd_err, fd_tol=fd_tol)
+                        if not math.isfinite(cand_slope) or fd_err > fd_tol:
+                            ok = False
+
+                    case["passed"] = ok
+                except Exception as exc:  # noqa: BLE001
+                    case.update(passed=False, error=_exc_summary(exc))
+                details["cases"].append(case)
+
+        if not any_float_inputs:
+            return _skipped(gate, "no floating-point mx.array inputs to differentiate")
+    except Exception as exc:  # noqa: BLE001
+        return _failed_from_exc(gate, exc, details)
+
+    failed = [c for c in details["cases"] if not c["passed"]]
+    passed = bool(details["cases"]) and not failed
+    msg = (
+        f"VJP & finite-diff gradients match (max_err={details['max_abs_err']:.2e})"
+        if passed
+        else ("VJP gradient mismatch on: " + ", ".join(f"{c['workload']}@s{c['seed']}" for c in failed))
+    )
+    return GateResult(gate=gate, passed=passed, details=details, message=msg)
+
+
 # ---------------------------------------------------------------------------
 # Driver
 # ---------------------------------------------------------------------------
@@ -714,12 +860,18 @@ def verify_task(
     gates: Iterable[str] | None = None,
     workloads: Iterable[str | WorkloadSpec] | None = None,
     fn: str | Callable[..., Any] = "candidate",
+    check_grad: bool = False,
 ) -> VerifyReport:
-    """Run the selected gates (default: all five) on the chosen implementation."""
-    names = list(gates) if gates is not None else list(GATE_NAMES)
-    unknown = [g for g in names if g not in GATE_NAMES]
+    """Run the selected gates (default: 5 forward gates, plus vjp_grad if task.supports_grad or check_grad)."""
+    if gates is not None:
+        names = list(gates)
+    elif task.supports_grad or check_grad:
+        names = list(ALL_GATE_NAMES)
+    else:
+        names = list(GATE_NAMES)
+    unknown = [g for g in names if g not in ALL_GATE_NAMES]
     if unknown:
-        raise ValueError(f"unknown gate(s) {unknown}; choose from {GATE_NAMES}")
+        raise ValueError(f"unknown gate(s) {unknown}; choose from {ALL_GATE_NAMES}")
     under_test = _select_fn(task, fn)
     wl = list(workloads) if workloads is not None else None
     seed0 = seeds[0] if seeds else 0
@@ -734,6 +886,8 @@ def verify_task(
                 r = gate_canary(task, seed=seed0, workloads=wl, fn_under_test=under_test)
             elif g == "special_values":
                 r = gate_special_values(task, seed=seed0, workloads=wl, fn_under_test=under_test)
+            elif g == "vjp_grad":
+                r = gate_vjp_grad(task, seeds=seeds[:2] or (0,), workloads=wl, fn_under_test=under_test)
             else:
                 r = gate_determinism(task, seed=seed0, workloads=wl, fn_under_test=under_test)
         except Exception as exc:  # noqa: BLE001 - verify_task never crashes on a gate

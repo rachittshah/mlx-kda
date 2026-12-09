@@ -91,5 +91,6 @@ with gpu_benchmark_lock():
 | [artifacts/03-simdgroup-matrix-and-register-tiling.md](artifacts/03-simdgroup-matrix-and-register-tiling.md) | `simdgroup_matrix` load, store and multiply-accumulate, a tiled matmul, register-resident state for linear attention and gated delta rule recurrences |
 | [artifacts/04-vectorized-loads-and-quantization.md](artifacts/04-vectorized-loads-and-quantization.md) | `vec<T, 4>` loads, alignment and tail handling, int4 and int8 dequantization, a fused int4 matrix-vector product |
 | [artifacts/05-reward-hacking-and-verification-traps.md](artifacts/05-reward-hacking-and-verification-traps.md) | five benchmark traps (SLC cache, fast math, hardcoded shapes, strides, out-of-bounds loads) with reproducers and the verifier gate that catches each |
+| [artifacts/06-autograd-vjp-and-simdgroup-mma.md](artifacts/06-autograd-vjp-and-simdgroup-mma.md) | differentiable `@mx.custom_function` forward + Metal `.vjp` backward kernels (Gate 6 `vjp_grad`), ragged-safe `simdgroup_matrix` 8x8 MMA staging, and `mlx-kda init --template` scaffolds |
 
 For measurement and diagnosis (roofline, DRAM-cold timing, occupancy tags), use the companion `metal-profile-skill`.
