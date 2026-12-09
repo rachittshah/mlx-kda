@@ -34,6 +34,8 @@ TASK_NAMES = ("deepseek_v41_sinkhorn", "kimi_k3_attn_res", "gated_delta_kda", "q
 EXAMPLE_PACKAGES = TASK_NAMES
 
 EM_DASH = "\u2014"
+EN_DASH = "\u2013"
+CURLY_QUOTES = ("\u2018", "\u2019", "\u201c", "\u201d")
 # Split so this file itself never contains a literal home-directory path.
 USER_PATH_RE = re.compile("/" + "Users" + r"/(?!you\b|username\b|runner\b)[A-Za-z0-9._-]+")
 HOME_PATH_RE = re.compile("/" + "home" + r"/[a-z]")
@@ -80,6 +82,9 @@ def test_no_em_dashes_or_user_paths():
     for idx, cell in enumerate(nb.cells):
         for text in [cell.source, *_output_texts(cell)]:
             assert EM_DASH not in text, f"cell {idx} contains an em dash"
+            assert EN_DASH not in text, f"cell {idx} contains an en dash"
+            for q in CURLY_QUOTES:
+                assert q not in text, f"cell {idx} contains a curly quote"
             assert not USER_PATH_RE.search(text), f"cell {idx} contains a user home path"
             assert not HOME_PATH_RE.search(text), f"cell {idx} contains a Linux home path"
 
