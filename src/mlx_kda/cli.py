@@ -1,4 +1,4 @@
-"""`mlx-kda` command line: hardware, profile, verify, init, export-hf, leaderboard, install-skills."""
+"""`mlx-kda` command line: hardware, profile, verify, init, from-fn, optimize, export-hf, leaderboard, install-skills."""
 
 from __future__ import annotations
 
@@ -219,6 +219,138 @@ def init(
         ```
         """))
     console.print(f"created {task_py} (template={template})")
+
+
+# --------------------------------------------------------------------------- from-fn
+@app.command("from-fn")
+def from_fn(
+    target: str = typer.Argument(..., help="Target MLX Python function: path/to/file.py:fn_name or pkg.module:fn_name."),
+    inputs: List[str] = typer.Option(
+        ...,
+        "--input",
+        "-i",
+        help="Positional input spec (repeatable), e.g. 64x256:bf16, 128:int32:0..32, or scalar:float=1e-5.",
+    ),
+    out_dir: Optional[Path] = typer.Option(None, "--out-dir", "-o", help="Output task directory (default: ./<fn_name>)."),
+    name: Optional[str] = typer.Option(None, "--name", help="Override task name."),
+    supports_grad: bool = typer.Option(False, "--supports-grad", help="Enable Gate 6 (vjp_grad) backward gradient checks."),
+    force: bool = typer.Option(False, "--force", help="Overwrite an existing task.py."),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Auto-trace any MLX Python function into a verifiable, benchmarkable KernelTask (`task.py`)."""
+    from mlx_kda.tracer import trace_function_to_task
+
+    fn_tail = target.rsplit(":", 1)[-1].strip() if ":" in target else "traced_task"
+    resolved_out = out_dir or Path(name or fn_tail)
+    try:
+        task_py = trace_function_to_task(
+            target,
+            resolved_out,
+            input_specs=inputs,
+            name=name,
+            supports_grad=supports_grad,
+            force=force,
+        )
+    except Exception as exc:  # noqa: BLE001
+        console.print(f"[red]from-fn failed: {exc}[/red]")
+        raise typer.Exit(1)
+    if as_json:
+        _emit_json({"created": True, "task_py": str(task_py), "task_dir": str(task_py.parent), "target": target})
+    else:
+        console.print(f"traced {target} -> {task_py}")
+
+
+# --------------------------------------------------------------------------- optimize
+@app.command()
+def optimize(
+    target: str = typer.Argument(
+        ...,
+        help="Task directory / task.py path, OR function spec path/to/file.py:fn_name (with --input).",
+    ),
+    inputs: Optional[List[str]] = typer.Option(
+        None,
+        "--input",
+        "-i",
+        help="Input specs when `target` is a function spec (repeatable), e.g. 128x512:bf16.",
+    ),
+    out_dir: Optional[Path] = typer.Option(
+        None,
+        "--out-dir",
+        "-o",
+        help="Task directory when tracing a function spec (default: ./kda_tasks/<fn_name>).",
+    ),
+    backend: str = typer.Option(
+        "auto",
+        "--backend",
+        "-b",
+        help="Proposer backend: auto | heuristic | mlx-lm | gemini | anthropic | openai.",
+    ),
+    model: Optional[str] = typer.Option(None, "--model", "-m", help="Model ID for LLM backends."),
+    rounds: int = typer.Option(3, "--rounds", "-r", help="Maximum optimization rounds."),
+    iters: int = typer.Option(30, "--iters", help="Timed iterations per benchmark."),
+    warmup: int = typer.Option(5, "--warmup"),
+    no_cold: bool = typer.Option(False, "--no-cold", help="Skip the DRAM-cold ring measurement."),
+    supports_grad: bool = typer.Option(False, "--supports-grad", help="Require Gate 6 (vjp_grad) when tracing from-fn."),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Propose Metal kernels, run all 5 or 6 verification gates, benchmark DRAM-cold speed, and promote wins."""
+    from mlx_kda.optimizer import optimize_task
+    from mlx_kda.tracer import trace_function_to_task
+
+    cand_path = Path(target)
+    if not cand_path.exists() and ":" in target:
+        if not inputs:
+            console.print("[red]function target requires at least one --input spec (e.g. --input 64x256:bf16)[/red]")
+            raise typer.Exit(1)
+        fn_tail = target.rsplit(":", 1)[-1].strip()
+        resolved_dir = out_dir or (Path("kda_tasks") / fn_tail)
+        try:
+            trace_function_to_task(
+                target,
+                resolved_dir,
+                input_specs=inputs,
+                supports_grad=supports_grad,
+                force=True,
+            )
+        except Exception as exc:  # noqa: BLE001
+            console.print(f"[red]tracing failed: {exc}[/red]")
+            raise typer.Exit(1)
+    else:
+        resolved_dir = cand_path
+
+    try:
+        res = optimize_task(
+            resolved_dir,
+            backend=backend,
+            model=model,
+            rounds=rounds,
+            iters=iters,
+            warmup=warmup,
+            cold=not no_cold,
+        )
+    except Exception as exc:  # noqa: BLE001
+        console.print(f"[red]optimize failed: {exc}[/red]")
+        raise typer.Exit(1)
+
+    if as_json:
+        _emit_json(res)
+        return
+
+    t = Table(title=f"optimize {res['task']} (backend={res['backend']}, mode={res['timing_mode']})")
+    for col in ("round", "strategy", "status", "latency us", "vs baseline"):
+        t.add_column(col, justify="right" if col in ("round", "latency us", "vs baseline") else "left")
+    for row in res["rounds"]:
+        lat = _fmt(row.get("candidate_geomean_us"), 2)
+        sp = f"{row['speedup_vs_baseline']:.2f}x" if row.get("speedup_vs_baseline") else "-"
+        t.add_row(str(row["round"]), str(row.get("strategy") or "-"), str(row["status"]), lat, sp)
+    console.print(t)
+    if res["promoted"]:
+        console.print(
+            f"[green]promoted round {res['best_round']} ({res['best_strategy']}) -> {res['best_candidate_path']} "
+            f"({res['best_speedup']:.2f}x vs baseline {_fmt(res['baseline_geomean_us'], 2)} us)[/green]"
+        )
+    else:
+        console.print(f"[yellow]no candidate beat baseline ({_fmt(res['baseline_geomean_us'], 2)} us)[/yellow]")
 
 
 # --------------------------------------------------------------------------- export-hf
