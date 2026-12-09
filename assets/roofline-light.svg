@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="520" viewBox="0 0 1120 520" role="img" aria-labelledby="t d">
+<title id="t">Apple M4 Max DRAM-cold roofline trajectories</title>
+<desc id="d">Log-log roofline model for the 32-core Apple M4 Max (410 GB/s DRAM ceiling, 14.7 TFLOP/s FP32 peak, 35.9 FLOP/byte ridge point) with DRAM-cold trajectories for four mlx-lm Metal kernels.</desc>
+<rect x="0" y="0" width="1120" height="520" rx="0" fill="#ffffff" stroke="none" stroke-width="1"/>
+<rect x="1" y="1" width="1118" height="518" rx="10" fill="#fbfbfa" stroke="#d0d7de" stroke-width="1"/>
+<text x="26" y="30" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#111827" text-anchor="start" letter-spacing="0.6" xml:space="preserve" font-variant-numeric="tabular-nums">ROOFLINE  ·  APPLE M4 MAX DRAM-COLD TRAJECTORIES</text>
+<text x="1094" y="30" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6b7280" text-anchor="end" letter-spacing="0.6" xml:space="preserve" font-variant-numeric="tabular-nums">410 GB/S DRAM  ·  14.7 TFLOP/S FP32  ·  RIDGE 35.9 FLOP/B</text>
+<line x1="1" y1="46" x2="1119" y2="46" stroke="#d0d7de" stroke-width="1" stroke-linecap="round"/>
+<line x1="92" y1="82" x2="92" y2="452" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round"/>
+<text x="92" y="470" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle" font-variant-numeric="tabular-nums">0.5</text>
+<line x1="170.5" y1="82" x2="170.5" y2="452" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="170.5" y="470" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle" font-variant-numeric="tabular-nums">1</text>
+<line x1="249" y1="82" x2="249" y2="452" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="249" y="470" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle" font-variant-numeric="tabular-nums">2</text>
+<line x1="327.5" y1="82" x2="327.5" y2="452" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="327.5" y="470" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle" font-variant-numeric="tabular-nums">4</text>
+<line x1="406" y1="82" x2="406" y2="452" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="406" y="470" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle" font-variant-numeric="tabular-nums">8</text>
+<line x1="484.5" y1="82" x2="484.5" y2="452" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="484.5" y="470" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle" font-variant-numeric="tabular-nums">16</text>
+<line x1="563" y1="82" x2="563" y2="452" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="563" y="470" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle" font-variant-numeric="tabular-nums">32</text>
+<line x1="641.5" y1="82" x2="641.5" y2="452" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="641.5" y="470" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle" font-variant-numeric="tabular-nums">64</text>
+<line x1="720" y1="82" x2="720" y2="452" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round"/>
+<text x="720" y="470" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle" font-variant-numeric="tabular-nums">128</text>
+<text x="406" y="494" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle" letter-spacing="0.5" font-variant-numeric="tabular-nums">ARITHMETIC INTENSITY (MINIMAL FLOP / DRAM BYTE, LOG SCALE)</text>
+<line x1="92" y1="424.14" x2="720" y2="424.14" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="82" y="428.14" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="end" font-variant-numeric="tabular-nums">0.1</text>
+<line x1="92" y1="366.94" x2="720" y2="366.94" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="82" y="370.94" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="end" font-variant-numeric="tabular-nums">0.25</text>
+<line x1="92" y1="323.67" x2="720" y2="323.67" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="82" y="327.67" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="end" font-variant-numeric="tabular-nums">0.5</text>
+<line x1="92" y1="280.4" x2="720" y2="280.4" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="82" y="284.4" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="end" font-variant-numeric="tabular-nums">1</text>
+<line x1="92" y1="223.2" x2="720" y2="223.2" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="82" y="227.2" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="end" font-variant-numeric="tabular-nums">2.5</text>
+<line x1="92" y1="179.92" x2="720" y2="179.92" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="82" y="183.92" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="end" font-variant-numeric="tabular-nums">5</text>
+<line x1="92" y1="136.65" x2="720" y2="136.65" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="82" y="140.65" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="end" font-variant-numeric="tabular-nums">10</text>
+<line x1="92" y1="112.6" x2="720" y2="112.6" stroke="#e5e7eb" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="82" y="116.6" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="end" font-variant-numeric="tabular-nums">14.7</text>
+<text x="32" y="74" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="start" font-variant-numeric="tabular-nums">TFLOP/s</text>
+<line x1="92" y1="379.33" x2="575.88" y2="112.6" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/>
+<line x1="575.88" y1="112.6" x2="720" y2="112.6" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/>
+<line x1="575.88" y1="82" x2="575.88" y2="452" stroke="#d0d7de" stroke-width="1" stroke-linecap="round" stroke-dasharray="4 4"/>
+<text x="583.88" y="440" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#0284c7" text-anchor="start" font-variant-numeric="tabular-nums">ridge 35.9 FLOP/B</text>
+<text x="330.3" y="271.97" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#0284c7" text-anchor="start" font-variant-numeric="tabular-nums">410 GB/s DRAM</text>
+<text x="710.79" y="103.6" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#0284c7" text-anchor="end" font-variant-numeric="tabular-nums">14.7 TFLOP/s FP32</text>
+<line x1="92" y1="330.24" x2="486.84" y2="112.6" stroke="#d97706" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="5 4"/>
+<text x="237.07" y="234.28" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#d97706" text-anchor="end" font-variant-numeric="tabular-nums">36 MB SLC warm band</text>
+<line x1="239.1" y1="368.96" x2="239.1" y2="350.36" stroke="#059669" stroke-width="2" stroke-linecap="round"/>
+<polygon points="239.1,345.36 234.6,353.36 243.6,353.36" fill="#059669"/>
+<circle cx="239.1" cy="368.96" r="4.5" fill="#fbfbfa" stroke="#94a3b8" stroke-width="1.8"/>
+<circle cx="239.1" cy="343.36" r="5.5" fill="#059669" stroke="#fbfbfa" stroke-width="1.2"/>
+<circle cx="254.1" cy="338.36" r="8.5" fill="#f3f4f6" stroke="#d0d7de" stroke-width="1"/>
+<text x="254.1" y="342.36" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle" font-variant-numeric="tabular-nums">1</text>
+<line x1="310.62" y1="387.48" x2="310.62" y2="312.08" stroke="#059669" stroke-width="2" stroke-linecap="round"/>
+<polygon points="310.62,307.08 306.12,315.08 315.12,315.08" fill="#059669"/>
+<circle cx="310.62" cy="387.48" r="4.5" fill="#fbfbfa" stroke="#94a3b8" stroke-width="1.8"/>
+<circle cx="310.62" cy="305.08" r="5.5" fill="#059669" stroke="#fbfbfa" stroke-width="1.2"/>
+<circle cx="325.62" cy="300.08" r="8.5" fill="#f3f4f6" stroke="#d0d7de" stroke-width="1"/>
+<text x="325.62" y="304.08" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle" font-variant-numeric="tabular-nums">2</text>
+<line x1="445.86" y1="417.42" x2="445.86" y2="209.5" stroke="#059669" stroke-width="2" stroke-linecap="round"/>
+<polygon points="445.86,204.5 441.36,212.5 450.36,212.5" fill="#059669"/>
+<circle cx="445.86" cy="417.42" r="4.5" fill="#fbfbfa" stroke="#94a3b8" stroke-width="1.8"/>
+<circle cx="445.86" cy="202.5" r="5.5" fill="#059669" stroke="#fbfbfa" stroke-width="1.2"/>
+<circle cx="460.86" cy="197.5" r="8.5" fill="#f3f4f6" stroke="#d0d7de" stroke-width="1"/>
+<text x="460.86" y="201.5" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle" font-variant-numeric="tabular-nums">3</text>
+<line x1="668.65" y1="267.8" x2="668.65" y2="229.17" stroke="#059669" stroke-width="2" stroke-linecap="round"/>
+<polygon points="668.65,224.17 664.15,232.17 673.15,232.17" fill="#059669"/>
+<circle cx="668.65" cy="267.8" r="4.5" fill="#fbfbfa" stroke="#94a3b8" stroke-width="1.8"/>
+<circle cx="668.65" cy="222.17" r="5.5" fill="#059669" stroke="#fbfbfa" stroke-width="1.2"/>
+<circle cx="683.65" cy="217.17" r="8.5" fill="#f3f4f6" stroke="#d0d7de" stroke-width="1"/>
+<text x="683.65" y="221.17" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle" font-variant-numeric="tabular-nums">4</text>
+<rect x="754" y="84" width="340" height="86" rx="8" fill="#f3f4f6" stroke="#d0d7de" stroke-width="1"/>
+<circle cx="773" cy="107" r="8.5" fill="#fbfbfa" stroke="#d0d7de" stroke-width="1"/>
+<text x="773" y="111" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle" font-variant-numeric="tabular-nums">1</text>
+<text x="790" y="111" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#111827" text-anchor="start" font-variant-numeric="tabular-nums">Kimi-K3 attn_res</text>
+<text x="1078" y="111" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#047857" text-anchor="end" font-variant-numeric="tabular-nums">1.51x cold</text>
+<text x="770" y="134" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#4b5563" text-anchor="start" xml:space="preserve" font-variant-numeric="tabular-nums">AI 1.8 FLOP/B  ·  0.24 -&gt; 0.36 TFLOP/s</text>
+<text x="770" y="153" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start" font-variant-numeric="tabular-nums">132 -&gt; 199 GB/s (single-pass)</text>
+<rect x="754" y="182" width="340" height="86" rx="8" fill="#f3f4f6" stroke="#d0d7de" stroke-width="1"/>
+<circle cx="773" cy="205" r="8.5" fill="#fbfbfa" stroke="#d0d7de" stroke-width="1"/>
+<text x="773" y="209" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle" font-variant-numeric="tabular-nums">2</text>
+<text x="790" y="209" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#111827" text-anchor="start" font-variant-numeric="tabular-nums">Qwen3.5 fused GDN</text>
+<text x="1078" y="209" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#047857" text-anchor="end" font-variant-numeric="tabular-nums">3.74x cold</text>
+<text x="770" y="232" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#4b5563" text-anchor="start" xml:space="preserve" font-variant-numeric="tabular-nums">AI 3.4 FLOP/B  ·  0.18 -&gt; 0.67 TFLOP/s</text>
+<text x="770" y="251" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start" font-variant-numeric="tabular-nums">11 launches fused into 1</text>
+<rect x="754" y="280" width="340" height="86" rx="8" fill="#f3f4f6" stroke="#d0d7de" stroke-width="1"/>
+<circle cx="773" cy="303" r="8.5" fill="#fbfbfa" stroke="#d0d7de" stroke-width="1"/>
+<text x="773" y="307" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle" font-variant-numeric="tabular-nums">3</text>
+<text x="790" y="307" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#111827" text-anchor="start" font-variant-numeric="tabular-nums">DeepSeek-V4.1 sinkhorn</text>
+<text x="1078" y="307" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#047857" text-anchor="end" font-variant-numeric="tabular-nums">31.26x cold</text>
+<text x="770" y="330" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#4b5563" text-anchor="start" xml:space="preserve" font-variant-numeric="tabular-nums">AI 11.4 FLOP/B  ·  0.11 -&gt; 3.48 TFLOP/s</text>
+<text x="770" y="349" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">stack spill -&gt; registers</text>
+<rect x="754" y="378" width="340" height="86" rx="8" fill="#f3f4f6" stroke="#d0d7de" stroke-width="1"/>
+<circle cx="773" cy="401" r="8.5" fill="#fbfbfa" stroke="#d0d7de" stroke-width="1"/>
+<text x="773" y="405" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#111827" text-anchor="middle" font-variant-numeric="tabular-nums">4</text>
+<text x="790" y="405" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#111827" text-anchor="start">Vector-gated DeltaNet</text>
+<text x="1078" y="405" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#047857" text-anchor="end" font-variant-numeric="tabular-nums">2.08x cold</text>
+<text x="770" y="428" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#4b5563" text-anchor="start" xml:space="preserve" font-variant-numeric="tabular-nums">AI 81.3 FLOP/B  ·  1.22 -&gt; 2.54 TFLOP/s</text>
+<text x="770" y="447" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start" font-variant-numeric="tabular-nums">8x fewer q/k/g reloads</text>
+</svg>

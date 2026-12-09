@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="336" height="60" viewBox="0 0 336 60" role="img" aria-labelledby="t d">
+<title id="t">mlx-kda</title>
+<desc id="d">mlx-kda geometric silicon brand mark and wordmark.</desc>
+<rect x="8" y="8" width="44" height="44" rx="10" fill="none" stroke="#f8fafc" stroke-width="2.2"/>
+<rect x="15" y="15" width="30" height="30" rx="5" fill="none" stroke="#334155" stroke-width="1.2"/>
+<polygon points="19,20 31,20 25,40 19,40" fill="#f8fafc"/>
+<polygon points="33.5,20 39,20 33,40 27.5,40" fill="#f8fafc" opacity="0.72"/>
+<polygon points="41,26 41,40 35.5,40" fill="#10b981"/>
+<circle cx="39.5" cy="21.5" r="2.1" fill="#10b981"/>
+<text x="66" y="41" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="34" font-weight="700" fill="#f8fafc" text-anchor="start" letter-spacing="-1.1">mlx-kda</text>
+<rect x="220" y="19" width="108" height="22" rx="5" fill="#0d2820" stroke="#18523d" stroke-width="1"/>
+<circle cx="232" cy="30" r="3" fill="#10b981" stroke="none" stroke-width="1"/>
+<text x="241" y="34" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#34d399" text-anchor="start" letter-spacing="0.6" font-variant-numeric="tabular-nums">METAL / AGX</text>
+</svg>

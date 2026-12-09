@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="526" viewBox="0 0 1120 526" role="img" aria-labelledby="t d">
+<title id="t">Metal GPU command stream and 5-gate verification trace</title>
+<desc id="d">Top: Metal command buffer timeline showing 11 fragmented Qwen3.5 GatedDeltaNet dispatches (326.4 us DRAM-cold) collapsing into 1 fused Metal dispatch (87.2 us DRAM-cold, 3.74x). Bottom: 5-gate verification and SLC vs DRAM telemetry spans.</desc>
+<rect x="0" y="0" width="1120" height="526" rx="0" fill="#0d1117" stroke="none" stroke-width="1"/>
+<rect x="1" y="1" width="1118" height="524" rx="10" fill="#11151c" stroke="#262c36" stroke-width="1"/>
+<text x="26" y="30" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#e6edf3" text-anchor="start" letter-spacing="0.6" xml:space="preserve" font-variant-numeric="tabular-nums">TRACE  ·  METAL COMMAND STREAM &amp; 5-GATE TELEMETRY</text>
+<text x="1094" y="30" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6e7681" text-anchor="end" letter-spacing="0.6" font-variant-numeric="tabular-nums">MTLCommandBuffer + MTLCounterSampleBuffer (1 NS)</text>
+<line x1="1" y1="46" x2="1119" y2="46" stroke="#262c36" stroke-width="1" stroke-linecap="round"/>
+<text x="26" y="74" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#6e7681" text-anchor="start" letter-spacing="0.6" font-variant-numeric="tabular-nums">GPU STREAM TIMELINE (DRAM-COLD)</text>
+<line x1="270" y1="84" x2="270" y2="198" stroke="#1d232e" stroke-width="1" stroke-linecap="round"/>
+<text x="270" y="76" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#6e7681" text-anchor="middle" font-variant-numeric="tabular-nums">0 us</text>
+<line x1="386" y1="84" x2="386" y2="198" stroke="#1d232e" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="386" y="76" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#6e7681" text-anchor="middle" font-variant-numeric="tabular-nums">50 us</text>
+<line x1="502" y1="84" x2="502" y2="198" stroke="#1d232e" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="502" y="76" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#6e7681" text-anchor="middle" font-variant-numeric="tabular-nums">100 us</text>
+<line x1="618" y1="84" x2="618" y2="198" stroke="#1d232e" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="618" y="76" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#6e7681" text-anchor="middle" font-variant-numeric="tabular-nums">150 us</text>
+<line x1="734" y1="84" x2="734" y2="198" stroke="#1d232e" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="734" y="76" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#6e7681" text-anchor="middle" font-variant-numeric="tabular-nums">200 us</text>
+<line x1="850" y1="84" x2="850" y2="198" stroke="#1d232e" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="850" y="76" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#6e7681" text-anchor="middle" font-variant-numeric="tabular-nums">250 us</text>
+<line x1="966" y1="84" x2="966" y2="198" stroke="#1d232e" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="966" y="76" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#6e7681" text-anchor="middle" font-variant-numeric="tabular-nums">300 us</text>
+<line x1="1082" y1="84" x2="1082" y2="198" stroke="#1d232e" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 3"/>
+<text x="1082" y="76" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#6e7681" text-anchor="middle" font-variant-numeric="tabular-nums">350 us</text>
+<text x="26" y="114" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start" font-variant-numeric="tabular-nums">stock mlx-lm</text>
+<text x="26" y="131" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6e7681" text-anchor="start" xml:space="preserve" font-variant-numeric="tabular-nums">11 dispatches  ·  326.4 us</text>
+<rect x="270" y="100" width="78.88" height="34" rx="3" fill="#161b24" stroke="#475569" stroke-width="1"/>
+<text x="309.44" y="121" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="400" fill="#9ca3af" text-anchor="middle" font-variant-numeric="tabular-nums">concat</text>
+<rect x="351.2" y="100" width="37.12" height="34" rx="3" fill="#161b24" stroke="#475569" stroke-width="1"/>
+<rect x="390.64" y="100" width="134.56" height="34" rx="3" fill="#161b24" stroke="#475569" stroke-width="1"/>
+<text x="457.92" y="121" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="400" fill="#9ca3af" text-anchor="middle" font-variant-numeric="tabular-nums">conv1d</text>
+<rect x="527.52" y="100" width="55.68" height="34" rx="3" fill="#161b24" stroke="#475569" stroke-width="1"/>
+<text x="555.36" y="121" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="400" fill="#9ca3af" text-anchor="middle" font-variant-numeric="tabular-nums">silu</text>
+<rect x="585.52" y="100" width="41.76" height="34" rx="3" fill="#161b24" stroke="#475569" stroke-width="1"/>
+<text x="606.4" y="121" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="400" fill="#9ca3af" text-anchor="middle" font-variant-numeric="tabular-nums">split</text>
+<rect x="629.6" y="100" width="111.36" height="34" rx="3" fill="#161b24" stroke="#475569" stroke-width="1"/>
+<text x="685.28" y="121" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="400" fill="#9ca3af" text-anchor="middle" font-variant-numeric="tabular-nums">rms_q</text>
+<rect x="743.28" y="100" width="111.36" height="34" rx="3" fill="#161b24" stroke="#475569" stroke-width="1"/>
+<text x="798.96" y="121" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="400" fill="#9ca3af" text-anchor="middle" font-variant-numeric="tabular-nums">rms_k</text>
+<rect x="856.96" y="100" width="41.76" height="34" rx="3" fill="#161b24" stroke="#475569" stroke-width="1"/>
+<text x="877.84" y="121" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="400" fill="#9ca3af" text-anchor="middle" font-variant-numeric="tabular-nums">sigm</text>
+<rect x="901.04" y="100" width="32.48" height="34" rx="3" fill="#161b24" stroke="#475569" stroke-width="1"/>
+<rect x="935.84" y="100" width="46.4" height="34" rx="3" fill="#161b24" stroke="#475569" stroke-width="1"/>
+<text x="959.04" y="121" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="400" fill="#9ca3af" text-anchor="middle" font-variant-numeric="tabular-nums">softp</text>
+<rect x="984.56" y="100" width="42.69" height="34" rx="3" fill="#161b24" stroke="#475569" stroke-width="1"/>
+<text x="1005.9" y="121" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="400" fill="#9ca3af" text-anchor="middle" font-variant-numeric="tabular-nums">exp_g</text>
+<text x="26" y="170" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start" font-variant-numeric="tabular-nums">mlx-kda fused</text>
+<text x="26" y="187" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#34d399" text-anchor="start" xml:space="preserve" font-variant-numeric="tabular-nums">1 dispatch  ·  87.2 us (3.74x)</text>
+<rect x="270" y="156" width="202.3" height="34" rx="4" fill="#0d2820" stroke="#10b981" stroke-width="1.4"/>
+<text x="371.15" y="177" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#34d399" text-anchor="middle" font-variant-numeric="tabular-nums">fused_conv1d_silu_qknorm_split</text>
+<text x="486.3" y="177" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#9ca3af" text-anchor="start" xml:space="preserve" font-variant-numeric="tabular-nums">-239.2 us saved  ·  10 intermediate DRAM round-trips eliminated</text>
+<line x1="1" y1="218" x2="1119" y2="218" stroke="#262c36" stroke-width="1" stroke-linecap="round"/>
+<text x="26" y="244" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#6e7681" text-anchor="start" letter-spacing="0.6" font-variant-numeric="tabular-nums">SPAN / GATE</text>
+<text x="350" y="244" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#6e7681" text-anchor="start" letter-spacing="0.6" font-variant-numeric="tabular-nums">STATUS</text>
+<text x="460" y="244" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#6e7681" text-anchor="start" letter-spacing="0.6" font-variant-numeric="tabular-nums">MEASURED TELEMETRY &amp; INVARIANT</text>
+<text x="1094" y="244" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#6e7681" text-anchor="end" letter-spacing="0.6" font-variant-numeric="tabular-nums">DURATION</text>
+<line x1="26" y1="254" x2="1094" y2="254" stroke="#1d232e" stroke-width="1" stroke-linecap="round"/>
+<rect x="26" y="264" width="1068" height="28" rx="4" fill="#161b24" stroke="none" stroke-width="1"/>
+<text x="34" y="282" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#e6edf3" text-anchor="start" font-variant-numeric="tabular-nums">probe.metal_ext</text>
+<rect x="350" y="268" width="82" height="20" rx="4" fill="#0d2820" stroke="#18523d" stroke-width="1"/>
+<text x="391" y="282" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#34d399" text-anchor="middle" font-variant-numeric="tabular-nums">OK</text>
+<text x="460" y="282" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#9ca3af" text-anchor="start" xml:space="preserve" font-variant-numeric="tabular-nums">clang++ _metal_ext.mm (no Xcode)  ·  32 cores  ·  2.50 us GPU floor</text>
+<text x="1086" y="282" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#6e7681" text-anchor="end" font-variant-numeric="tabular-nums">18 ms</text>
+<rect x="26" y="299" width="1068" height="28" rx="4" fill="none" stroke="none" stroke-width="1"/>
+<text x="34" y="317" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#9ca3af" text-anchor="start" xml:space="preserve" font-variant-numeric="tabular-nums">  gate.01_accuracy</text>
+<rect x="350" y="303" width="82" height="20" rx="4" fill="#0d2820" stroke="#18523d" stroke-width="1"/>
+<text x="391" y="317" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#34d399" text-anchor="middle" font-variant-numeric="tabular-nums">PASS</text>
+<text x="460" y="317" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#9ca3af" text-anchor="start" font-variant-numeric="tabular-nums">max_abs_err = 2.10e-7 &lt;= 5.0e-5 vs FP32 oracle (unseen seeds + holdouts)</text>
+<text x="1086" y="317" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#6e7681" text-anchor="end" font-variant-numeric="tabular-nums">64 ms</text>
+<rect x="26" y="334" width="1068" height="28" rx="4" fill="none" stroke="none" stroke-width="1"/>
+<text x="34" y="352" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#9ca3af" text-anchor="start" xml:space="preserve" font-variant-numeric="tabular-nums">  gate.02_strided_views</text>
+<rect x="350" y="338" width="82" height="20" rx="4" fill="#0d2820" stroke="#18523d" stroke-width="1"/>
+<text x="391" y="352" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#34d399" text-anchor="middle" font-variant-numeric="tabular-nums">PASS</text>
+<text x="460" y="352" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#9ca3af" text-anchor="start" font-variant-numeric="tabular-nums">transposed, sliced &amp; non-contiguous tensor views match oracle</text>
+<text x="1086" y="352" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#6e7681" text-anchor="end" font-variant-numeric="tabular-nums">41 ms</text>
+<rect x="26" y="369" width="1068" height="28" rx="4" fill="none" stroke="none" stroke-width="1"/>
+<text x="34" y="387" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#9ca3af" text-anchor="start" xml:space="preserve" font-variant-numeric="tabular-nums">  gate.03_nan_canary</text>
+<rect x="350" y="373" width="82" height="20" rx="4" fill="#0d2820" stroke="#18523d" stroke-width="1"/>
+<text x="391" y="387" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#34d399" text-anchor="middle" font-variant-numeric="tabular-nums">PASS</text>
+<text x="460" y="387" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#9ca3af" text-anchor="start" font-variant-numeric="tabular-nums">4096-element NaN guard pages before &amp; after buffers untouched</text>
+<text x="1086" y="387" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#6e7681" text-anchor="end" font-variant-numeric="tabular-nums">38 ms</text>
+<rect x="26" y="404" width="1068" height="28" rx="4" fill="none" stroke="none" stroke-width="1"/>
+<text x="34" y="422" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#9ca3af" text-anchor="start" xml:space="preserve" font-variant-numeric="tabular-nums">  gate.04_special_values</text>
+<rect x="350" y="408" width="82" height="20" rx="4" fill="#0d2820" stroke="#18523d" stroke-width="1"/>
+<text x="391" y="422" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#34d399" text-anchor="middle" font-variant-numeric="tabular-nums">PASS</text>
+<text x="460" y="422" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#9ca3af" text-anchor="start" font-variant-numeric="tabular-nums">zeros, subnormals, +-1e4, -inf mask -&gt; 0 unexpected NaNs</text>
+<text x="1086" y="422" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#6e7681" text-anchor="end" font-variant-numeric="tabular-nums">29 ms</text>
+<rect x="26" y="439" width="1068" height="28" rx="4" fill="none" stroke="none" stroke-width="1"/>
+<text x="34" y="457" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#9ca3af" text-anchor="start" xml:space="preserve" font-variant-numeric="tabular-nums">  gate.05_determinism</text>
+<rect x="350" y="443" width="82" height="20" rx="4" fill="#0d2820" stroke="#18523d" stroke-width="1"/>
+<text x="391" y="457" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#34d399" text-anchor="middle" font-variant-numeric="tabular-nums">PASS</text>
+<text x="460" y="457" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#9ca3af" text-anchor="start" font-variant-numeric="tabular-nums">bitwise identical across 8 repeated Metal command buffer launches</text>
+<text x="1086" y="457" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#6e7681" text-anchor="end" font-variant-numeric="tabular-nums">22 ms</text>
+<rect x="26" y="474" width="1068" height="28" rx="4" fill="#161b24" stroke="none" stroke-width="1"/>
+<text x="34" y="492" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#e6edf3" text-anchor="start" font-variant-numeric="tabular-nums">profile.slc_mirage_guard</text>
+<rect x="350" y="478" width="82" height="20" rx="4" fill="#161b24" stroke="#f59e0b" stroke-width="1"/>
+<text x="391" y="492" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#f59e0b" text-anchor="middle" font-variant-numeric="tabular-nums">WARN-&gt;OK</text>
+<text x="460" y="492" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#9ca3af" text-anchor="start" font-variant-numeric="tabular-nums">8 MiB loop reads 273.3 GB/s (36 MB SLC); 192 MiB ring reads 128.9 GB/s DRAM</text>
+<text x="1086" y="492" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#6e7681" text-anchor="end" font-variant-numeric="tabular-nums">190 ms</text>
+</svg>
