@@ -15,7 +15,23 @@
 set -euo pipefail
 
 SKILLS=(metal-profile-skill mlx-kernel-wiki)
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPT_PATH="${BASH_SOURCE[0]:-}"
+if [[ -n "$SCRIPT_PATH" && -f "$SCRIPT_PATH" ]]; then
+  REPO_ROOT="$(cd "$(dirname "$SCRIPT_PATH")/.." && pwd)"
+else
+  REPO_ROOT=""
+fi
+
+if [[ -z "$REPO_ROOT" || ! -d "$REPO_ROOT/skills/metal-profile-skill" ]]; then
+  CACHE_REPO="${XDG_DATA_HOME:-$HOME/.local/share}/mlx-kda"
+  if [[ -d "$CACHE_REPO/.git" ]]; then
+    git -C "$CACHE_REPO" pull --ff-only --quiet
+  else
+    mkdir -p "$(dirname "$CACHE_REPO")"
+    git clone --depth 1 --quiet https://github.com/rachittshah/mlx-kda.git "$CACHE_REPO"
+  fi
+  REPO_ROOT="$CACHE_REPO"
+fi
 SRC_ROOT="$REPO_ROOT/skills"
 
 mode="install"

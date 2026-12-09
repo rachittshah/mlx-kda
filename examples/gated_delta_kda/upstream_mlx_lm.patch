@@ -1,13 +1,19 @@
---- a/mlx_lm/models/gated_delta.py
-+++ b/mlx_lm/models/gated_delta.py
-@@ -369,7 +369,218 @@
-         output_names=["y", "state_out"],
-         source=source,
-     )
-+
-+
+diff --git a/mlx_lm/kernels/gated_delta.py b/mlx_lm/kernels/gated_delta.py
+index def0018..43ab666 100644
+--- a/mlx_lm/kernels/gated_delta.py
++++ b/mlx_lm/kernels/gated_delta.py
+@@ -3,6 +3,7 @@
+ """The gated delta rule's Metal kernels."""
+ 
+ import os
 +from functools import lru_cache as _lru_cache
-+
+ from typing import Optional, Tuple
+ 
+ import mlx.core as mx
+@@ -348,6 +349,236 @@ def _make_gated_delta_packed_kernel():
+     )
+ 
+ 
 +_KDA_DTYPE_TAGS = ((mx.float32, "f32"), (mx.float16, "f16"), (mx.bfloat16, "bf16"))
 +
 +
@@ -109,12 +115,26 @@
 +        for c in range(nc):
 +            add(f"float4 s{r}_{c} = {_kda_load4(f'si{r} + {4 * c}', st_tag)};")
 +
++    def _pairwise(exprs):
++        while len(exprs) > 1:
++            exprs = [
++                f"({exprs[i]} + {exprs[i + 1]})" if i + 1 < len(exprs) else exprs[i]
++                for i in range(0, len(exprs), 2)
++            ]
++        return exprs[0]
++
 +    def dot(name, a, b):
-+        terms = [(c, e) for c in range(nc) for e in "xyzw"]
-+        c0, e0 = terms[0]
-+        add(f"float {name} = {a}{c0}.{e0} * {b}{c0}.{e0};")
-+        for c, e in terms[1:]:
-+            add(f"{name} = fma({a}{c}.{e}, {b}{c}.{e}, {name});")
++        terms = [f"{a}{c}.{e}" for c in range(nc) for e in "xyzw"]
++        bterms = [f"{b}{c}.{e}" for c in range(nc) for e in "xyzw"]
++        n_per_t = Dk_val // 32 if (Dk_val >= 32 and Dk_val % 32 == 0) else len(terms)
++        parts = []
++        for p_idx, start in enumerate(range(0, len(terms), n_per_t)):
++            pn = f"{name}_p{p_idx}"
++            add(f"float {pn} = 0.0f;")
++            for idx in range(start, start + n_per_t):
++                add(f"{pn} += {terms[idx]} * {bterms[idx]};")
++            parts.append(pn)
++        add(f"float {name} = {_pairwise(parts)};")
 +
 +    def reduce(names):
 +        if not levels:
@@ -169,7 +189,7 @@
 +    for r in range(rpl):
 +        add(f"float d{r} = (v{r} - pk{r}) * bt;")
 +        for c in range(nc):
-+            add(f"s{r}_{c} = fma(k{c}, float4(d{r}), s{r}_{c});")
++            add(f"s{r}_{c} = s{r}_{c} + k{c} * d{r};")
 +        dot(f"y{r}", f"s{r}_", "q")
 +    reduce([f"y{r}" for r in range(rpl)])
 +
@@ -177,7 +197,13 @@
 +        if v4:
 +            add("if (lir == 0) {")
 +            for j in range(rpl // 4):
-+                add(_kda_store4(f"y_ + row{4 * j}", in_tag, f"float4({', '.join(vals[4 * j : 4 * j + 4])})"))
++                add(
++                    _kda_store4(
++                        f"y_ + row{4 * j}",
++                        in_tag,
++                        f"float4({', '.join(vals[4 * j : 4 * j + 4])})",
++                    )
++                )
 +            add("}")
 +        else:
 +            for r in range(rpl):
@@ -201,7 +227,7 @@
 +            add(_kda_store4(f"so{r} + {4 * c}", st_tag, f"s{r}_{c}"))
 +        if pad:
 +            add("}")
- 
++
 +    inputs = ["q", "k", "v", "g", "beta", "state_in", "T"]
 +    if has_mask:
 +        inputs.append("mask")
@@ -216,16 +242,20 @@
 +        output_names=["y", "state_out"],
 +        source="\n".join("        " + ln for ln in lines),
 +    )
- 
++
++
  _gated_delta_kernel = _make_gated_delta_kernel(has_mask=False, vectorized=False)
  _gated_delta_kernel_masked = _make_gated_delta_kernel(has_mask=True, vectorized=False)
-@@ -453,6 +664,18 @@
-         and Dv % 8 == 0
-         and g.dtype == mx.float32
+ _gated_delta_kernel_vec = _make_gated_delta_kernel(has_mask=False, vectorized=True)
+@@ -387,11 +618,60 @@ def _gated_delta_kernel_impl(
          and state.dtype == mx.float32
+     )
+ 
++    in_tag, g_tag, st_tag = (
++        _kda_tag(input_type),
++        _kda_tag(g.dtype),
++        _kda_tag(state_type),
 +    )
-+
-+    in_tag, g_tag, st_tag = _kda_tag(input_type), _kda_tag(g.dtype), _kda_tag(state_type)
 +    kda_eligible = (
 +        allow_packed
 +        and _ENABLE_GDN_PACKED
@@ -235,10 +265,10 @@
 +        and Dk >= 16
 +        and Dk % 4 == 0
 +        and None not in (in_tag, g_tag, st_tag)
-     )
- 
++    )
++
      if packed_eligible and allow_packed and _ENABLE_GDN_PACKED:
-@@ -460,6 +683,29 @@
+         kernel = _gated_delta_kernel_packed
          inputs = [q, k, v, g, beta, state, T]
          grid = (32, Dv // 8, B * Hv)
          threadgroup = (32, 2, 1)
@@ -257,7 +287,17 @@
 +        if mask is not None and mask.dtype != mx.bool_:
 +            mask = mask.astype(mx.bool_)
 +        kernel = _make_gated_delta_kda_kernel(
-+            lpr, rpl, Dk, in_tag, g_tag, st_tag, g.ndim == 4, mask is not None, pad, T == 1, v4
++            lpr,
++            rpl,
++            Dk,
++            in_tag,
++            g_tag,
++            st_tag,
++            g.ndim == 4,
++            mask is not None,
++            pad,
++            T == 1,
++            v4,
 +        )
 +        inputs = [q, k, v, g, beta, state, T]
 +        if mask is not None:

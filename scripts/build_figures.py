@@ -148,10 +148,11 @@ class Canvas:
             self.boxes.append((x0, y - size * 0.80, x0 + width, y + size * 0.22, s))
         fam = MONO if mono else SANS
         extra = f' letter-spacing="{f(track)}"' if track else ""
+        space = ' xml:space="preserve"' if mono and "  " in s else ""
         num = ' font-variant-numeric="tabular-nums"' if mono or any(c.isdigit() for c in s) else ""
         self.add(
             f'<text x="{f(x)}" y="{f(y)}" font-family="{fam}" font-size="{f(size)}" font-weight="{weight}" '
-            f'fill="{fill}" text-anchor="{anchor}"{extra}{num}>{esc(s)}</text>'
+            f'fill="{fill}" text-anchor="{anchor}"{extra}{space}{num}>{esc(s)}</text>'
         )
 
     def rect(self, x, y, w, h, fill="none", stroke="none", rx=0, sw=1, opacity=None, dash=None):
@@ -742,9 +743,60 @@ def build_agent_loop() -> str:
     return cv.render()
 
 
+# --------------------------------------------------------------------------- figure 7: cli demo
+def build_cli_demo() -> str:
+    cv = Canvas(
+        1120, 446,
+        "mlx-kda terminal session on Apple M4 Max",
+        "Terminal session running mlx-kda hardware, verify and profile on DeepSeek-V4.1 sinkhorn: "
+        "32-core M4 Max detected without Xcode, 5 of 5 verification gates passed, and 31.26x DRAM-cold speedup.",
+    )
+    # Outer window shadow/frame
+    cv.rect(0, 0, cv.w, cv.h, fill="#090b0e", rx=16)
+    cv.rect(2, 2, cv.w - 4, cv.h - 4, fill="#0e1116", stroke="#262c36", rx=15, sw=1.5)
+    # Title bar
+    cv.rect(2, 2, cv.w - 4, 38, fill="#161b22", rx=14)
+    cv.rect(2, 24, cv.w - 4, 16, fill="#161b22")
+    cv.line(2, 40, cv.w - 2, 40, stroke="#262c36", sw=1)
+    cv.circle(24, 21, 6, fill="#ff5f56")
+    cv.circle(44, 21, 6, fill="#ffbd2e")
+    cv.circle(64, 21, 6, fill="#27c93f")
+    cv.text(560, 25, "ghostty -- mlx-kda -- Apple M4 Max (applegpu_g16s)", size=12, fill="#8b949e", mono=True, anchor="middle")
+
+    lines = [
+        ("$ ", "#6be0a0", "uv run mlx-kda hardware --overhead", "#f0f6fc"),
+        ("  chip          ", "#8b949e", "Apple M4 Max (32-core GPU, 36 GB unified, 36 MB SLC, 410 GB/s DRAM)", "#d2a8ff"),
+        ("  metal probe   ", "#8b949e", "_metal_ext.mm via clang++ (no Xcode) | GPU floor 2.50 us | counter 2.54 us", "#c9d1d9"),
+        ("", "#8b949e", "", "#c9d1d9"),
+        ("$ ", "#6be0a0", "uv run mlx-kda verify examples/deepseek_v41_sinkhorn", "#f0f6fc"),
+        ("  [PASS] ", "#6be0a0", "gate 1/5 accuracy        max_abs_err = 2.10e-07 <= 5.00e-05 (unseen seeds + holdouts)", "#c9d1d9"),
+        ("  [PASS] ", "#6be0a0", "gate 2/5 strided         transposed & non-contiguous views match FP32 oracle", "#c9d1d9"),
+        ("  [PASS] ", "#6be0a0", "gate 3/5 canary          NaN guard pages before & after buffers untouched", "#c9d1d9"),
+        ("  [PASS] ", "#6be0a0", "gate 4/5 special_values  zeros, subnormals, huge magnitudes, -inf clean", "#c9d1d9"),
+        ("  [PASS] ", "#6be0a0", "gate 5/5 determinism     bitwise identical across repeated Metal dispatches", "#c9d1d9"),
+        ("", "#8b949e", "", "#c9d1d9"),
+        ("$ ", "#6be0a0", "uv run mlx-kda profile examples/deepseek_v41_sinkhorn --workload HC4_N16384_IT20", "#f0f6fc"),
+        ("  SLC-warm  (same buffer)     ", "#f2a65a", "stock 208.47 us  ->  ours  6.68 us   31.23x", "#f0f6fc"),
+        ("  DRAM-cold (>=192 MiB ring)  ", "#6b9bff", "stock 214.19 us  ->  ours  6.85 us   31.26x  [306 GB/s eff, 75% DRAM roof]", "#6be0a0"),
+    ]
+
+    y = 72
+    for prefix, pcol, body, bcol in lines:
+        if prefix or body:
+            x = 28
+            if prefix:
+                cv.text(x, y, prefix, size=13, fill=pcol, weight=700, mono=True, check=False)
+                x += len(prefix) * 7.95
+            if body:
+                cv.text(x, y, body, size=13, fill=bcol, weight=500 if prefix == "$ " else 400, mono=True, check=False)
+        y += 26
+    return cv.render()
+
+
 # --------------------------------------------------------------------------- main
 FIGURES = {
     "logo.svg": build_logo,
+    "cli-demo.svg": build_cli_demo,
     "hero-agx-bench.svg": build_hero,
     "m4max-roofline.svg": build_roofline,
     "agent-loop.svg": build_agent_loop,

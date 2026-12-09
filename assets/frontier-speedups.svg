@@ -9,7 +9,7 @@
 <text x="870" y="58" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a3a3a3" text-anchor="start">SLC-warm</text>
 <rect x="960" y="48" width="14" height="10" rx="2" fill="#6b9bff" stroke="none" stroke-width="1"/>
 <text x="980" y="58" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a3a3a3" text-anchor="start" font-variant-numeric="tabular-nums">DRAM-cold (&gt;=192 MiB ring)</text>
-<text x="48" y="132" font-family="'SF Mono', SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6e6e6e" text-anchor="start" letter-spacing="0.8" font-variant-numeric="tabular-nums">A  KERNELS, SPEEDUP VS STOCK (LOG SCALE)</text>
+<text x="48" y="132" font-family="'SF Mono', SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6e6e6e" text-anchor="start" letter-spacing="0.8" xml:space="preserve" font-variant-numeric="tabular-nums">A  KERNELS, SPEEDUP VS STOCK (LOG SCALE)</text>
 <line x1="360" y1="150" x2="360" y2="524" stroke="#2a2a2a" stroke-width="1" stroke-linecap="round"/>
 <text x="360" y="542" font-family="'SF Mono', SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6e6e6e" text-anchor="middle" font-variant-numeric="tabular-nums">1x</text>
 <line x1="468" y1="150" x2="468" y2="524" stroke="#2a2a2a" stroke-width="1" stroke-linecap="round" stroke-dasharray="2 4"/>
@@ -87,7 +87,7 @@
 <text x="397.7" y="510" font-family="'SF Mono', SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#e6e6e6" text-anchor="start" font-variant-numeric="tabular-nums">1.21x</text>
 <text x="1152" y="510" font-family="'SF Mono', SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6e6e6e" text-anchor="end" font-variant-numeric="tabular-nums">5.38 -&gt; 4.44 us</text>
 <text x="48" y="566" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6e6e6e" text-anchor="start" font-variant-numeric="tabular-nums">* Qwen3.5 kernel rows use the profiler's 160 MiB cold ring. Sinkhorn prefill, Kimi and DeltaNet rows are equal-iteration 2-way re-measures from the Neon audits.</text>
-<text x="48" y="610" font-family="'SF Mono', SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6e6e6e" text-anchor="start" letter-spacing="0.8" font-variant-numeric="tabular-nums">B  QWEN3.5 4-BIT END TO END, DECODE TOK/S (P=512, N=128)</text>
+<text x="48" y="610" font-family="'SF Mono', SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6e6e6e" text-anchor="start" letter-spacing="0.8" xml:space="preserve" font-variant-numeric="tabular-nums">B  QWEN3.5 4-BIT END TO END, DECODE TOK/S (P=512, N=128)</text>
 <rect x="850" y="600" width="14" height="10" rx="2" fill="#6a6a6a" stroke="none" stroke-width="1"/>
 <text x="870" y="610" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a3a3a3" text-anchor="start">stock mlx-lm</text>
 <rect x="970" y="600" width="14" height="10" rx="2" fill="#d4d4d4" stroke="none" stroke-width="1"/>

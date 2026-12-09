@@ -1,11 +1,13 @@
+diff --git a/mlx_lm/models/deepseek_v41/kernels.py b/mlx_lm/models/deepseek_v41/kernels.py
+index 4c304f7..8252312 100644
 --- a/mlx_lm/models/deepseek_v41/kernels.py
 +++ b/mlx_lm/models/deepseek_v41/kernels.py
-@@ -1,78 +1,331 @@
+@@ -1,6 +1,28 @@
  # Copyright © 2026 Apple Inc.
  
 -from typing import Callable, Optional
 +"""Optimized DeepSeek-V4.1 mHC Sinkhorn normalization for Apple Silicon Metal.
- 
++
 +Replaces the stock upstream one-thread-per-matrix scalar loop with adaptive
 +register-resident / simdgroup-cooperative kernels:
 +
@@ -26,12 +28,11 @@
 +
 +from __future__ import annotations
 +
-+from typing import Any, Callable, Mapping
-+
++from typing import Callable
+ 
  import mlx.core as mx
  
-+
- __all__ = [
+@@ -8,71 +30,314 @@ __all__ = [
      "sinkhorn",
  ]
  
@@ -134,7 +135,9 @@
 +        for q in range(q_per_row):
 +            js = [i * q_per_row + q for i in range(rows_per_lane)]
 +            col.append(f"{{ float4 c = {_tree_sum([f'v{j}' for j in js])};")
-+            col += [f"  c += simd_shuffle_xor(c, (ushort){m});" for m in _masks(1, lanes)]
++            col += [
++                f"  c += simd_shuffle_xor(c, (ushort){m});" for m in _masks(1, lanes)
++            ]
 +            col.append(f"  c = {rc(x='c + e')};")
 +            col += [f"  v{j} *= c;" for j in js]
 +            col.append("}")
@@ -142,14 +145,18 @@
 +        lanes_per_row = hc // e
 +        row.append(f"{{ {vt} t = {_tree_sum([f'v{j}' for j in range(chunks)])};")
 +        row.append(f"  float s = {_hsum('t', w)};")
-+        row += [f"  s += simd_shuffle_xor(s, (ushort){m});" for m in _masks(1, lanes_per_row)]
++        row += [
++            f"  s += simd_shuffle_xor(s, (ushort){m});"
++            for m in _masks(1, lanes_per_row)
++        ]
 +        row.append(f"  float inv = {rc(x='s + e')};")
 +        row += [f"  v{j} *= inv;" for j in range(chunks)]
 +        row.append("}")
 +        for j in range(chunks):
 +            col.append(f"{{ {vt} c = v{j};")
 +            col += [
-+                f"  c += simd_shuffle_xor(c, (ushort){m});" for m in _masks(lanes_per_row, lanes)
++                f"  c += simd_shuffle_xor(c, (ushort){m});"
++                for m in _masks(lanes_per_row, lanes)
 +            ]
 +            col.append(f"  v{j} *= {rc(x='c + e')};")
 +            col.append("}")
@@ -265,9 +272,8 @@
 +            return int(o.item())
 +    except Exception:
 +        return 0
- 
- 
--_sinkhorn_kernel = _make_sinkhorn_kernel()
++
++
 +_METAL = mx.metal.is_available()
 +_SIMD_OK: bool | None = None
 +_HALF = (mx.float16, mx.bfloat16)
@@ -275,6 +281,7 @@
 +_E_BY_HC: dict[int, int] = {}
  
  
+-_sinkhorn_kernel = _make_sinkhorn_kernel()
 +def _check_simd_ok() -> bool:
 +    global _SIMD_OK
 +    if _SIMD_OK is None:
@@ -289,7 +296,12 @@
 +        e = 0
 +        if 4 <= hc <= _SIMD and (hc & (hc - 1)) == 0:
 +            candidate = _E.get(hc, 0)
-+            if candidate > 0 and (candidate & (candidate - 1)) == 0 and candidate <= hc2 and hc2 // candidate <= _SIMD:
++            if (
++                candidate > 0
++                and (candidate & (candidate - 1)) == 0
++                and candidate <= hc2
++                and hc2 // candidate <= _SIMD
++            ):
 +                if candidate == hc2 or _check_simd_ok():
 +                    e = candidate
 +        _E_BY_HC[hc] = e
@@ -324,8 +336,8 @@
 +        comb = comb / (mx.sum(comb, axis=-1, keepdims=True) + eps)
 +        comb = comb / (mx.sum(comb, axis=-2, keepdims=True) + eps)
 +    return comb
-+
-+
+ 
+ 
  def sinkhorn(comb: mx.array, *, iters: int, eps: mx.array) -> mx.array:
      """Normalize the columns, then the rows and columns iters - 1 more times."""
 -    if (
@@ -352,6 +364,8 @@
 -    return out.reshape(comb.shape)
 +    if not _METAL or iters < 1 or comb.size == 0 or mx.default_device() != mx.gpu:
 +        return _mx_fallback(comb, iters, eps)
++    if not isinstance(eps, mx.array) or eps.ndim == 0:
++        eps = mx.array([eps], dtype=mx.float32)
 +    shape = comb.shape
 +    hc = shape[-1]
 +    hc2 = hc * hc

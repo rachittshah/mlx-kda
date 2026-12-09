@@ -1,11 +1,13 @@
+diff --git a/mlx_lm/models/kimi_k3/kernels.py b/mlx_lm/models/kimi_k3/kernels.py
+index 963a07f..dbbc541 100644
 --- a/mlx_lm/models/kimi_k3/kernels.py
 +++ b/mlx_lm/models/kimi_k3/kernels.py
-@@ -1,100 +1,247 @@
+@@ -1,6 +1,28 @@
  # Copyright © 2026 Apple Inc.
  
 -from typing import Dict
 +"""Optimized Kimi-K3 ``attn_res_combine`` kernel for Apple Silicon Metal.
- 
++
 +Replaces the stock upstream 512-thread two-pass scalar kernel with:
 +
 +1. Typed 16-byte vector loads and stores (two ``bfloat4``/``half4`` or
@@ -26,12 +28,11 @@
 +
 +from __future__ import annotations
 +
-+from typing import Any, Mapping
-+
++from typing import Any
+ 
  import mlx.core as mx
  
-+
- __all__ = [
+@@ -8,93 +30,217 @@ __all__ = [
      "attn_res_combine",
  ]
  
@@ -101,9 +102,7 @@
 +    return r;
 +  }
 +};
- 
--    threadgroup float shm[NACC * NSIMD];
--    for (int i = 0; i < NACC; ++i) {
++
 +template <typename S, typename T> inline const device S* rc(const device T* p) {
 +  return reinterpret_cast<const device S*>(p);
 +}
@@ -114,7 +113,9 @@
 +  return reinterpret_cast<device S*>(p);
 +}
 +template <typename P> inline ulong addr(P p) { return reinterpret_cast<ulong>(p); }
-+
+ 
+-    threadgroup float shm[NACC * NSIMD];
+-    for (int i = 0; i < NACC; ++i) {
 +template <int DT, int V, typename PR, typename PP, typename PW, typename PO>
 +inline bool vec_ok(PR raw, PP partial, PW w_eff, PO out) {
 +  constexpr ulong m = ulong(V * ((DT == 0) ? 4 : 2)) - 1;
@@ -176,6 +177,20 @@
 -        for (int j = 0; j < NSIMD; ++j) {
 -          tot[i] += shm[i * NSIMD + j];
 -        }
+-      }
+-      float rinv = metal::rsqrt(tot[K + 1] / D + eps[0]);
+-      float logits[K + 1];
+-      float m = -1e30f;
+-      for (int k = 0; k < K; ++k) {
+-        logits[k] = tot[k] * inv_rms[k * N + n];
+-        m = metal::max(m, logits[k]);
+-      }
+-      logits[K] = tot[K] * rinv;
+-      m = metal::max(m, logits[K]);
+-      float denom = 0.0f;
+-      for (int k = 0; k <= K; ++k) {
+-        logits[k] = metal::exp(logits[k] - m);
+-        denom += logits[k];
 +template <int DT, int K, int D, int V, int T, int M, bool CACHE, typename PR, typename PI,
 +          typename PP, typename PW, typename PE, typename PO>
 +inline void attnres_body(PR raw, PI inv_rms, PP partial, PW w_eff, PE eps, PO out,
@@ -206,12 +221,8 @@
 +        acc[K] += p[e] * w[e];
 +        acc[K + 1] += p[e] * p[e];
        }
--      float rinv = metal::rsqrt(tot[K + 1] / D + eps[0]);
--      float logits[K + 1];
--      float m = -1e30f;
--      for (int k = 0; k < K; ++k) {
--        logits[k] = tot[k] * inv_rms[k * N + n];
--        m = metal::max(m, logits[k]);
+-      for (int k = 0; k <= K; ++k) {
+-        weights[k] = logits[k] / denom;
 +      UNROLL for (int k = 0; k < K; ++k) {
 +        S rv = rawv[(ulong(k) * NN + n) * ulong(DV) + j];
 +        if constexpr (CACHE) cache[k * M + m] = rv;
@@ -219,16 +230,6 @@
 +        VR::unpack(rv, r);
 +        UNROLL for (int e = 0; e < V; ++e) acc[k] += r[e] * w[e];
        }
--      logits[K] = tot[K] * rinv;
--      m = metal::max(m, logits[K]);
--      float denom = 0.0f;
--      for (int k = 0; k <= K; ++k) {
--        logits[k] = metal::exp(logits[k] - m);
--        denom += logits[k];
--      }
--      for (int k = 0; k <= K; ++k) {
--        weights[k] = logits[k] / denom;
--      }
      }
 -    threadgroup_barrier(mem_flags::mem_threadgroup);
 +  }
@@ -264,8 +265,8 @@
      }
 +  }
 +}
- """
- 
++"""
++
 +_SOURCE = r"""
 +  const ulong n = threadgroup_position_in_grid.y;
 +  const uint tid = thread_position_in_threadgroup.x;
@@ -277,8 +278,8 @@
 +  } else {
 +    attnres_body<DT, K, D, 1, T, (D + T - 1) / T, false>(raw, inv_rms, partial, w_eff, eps, out, ulong(N), n, tid, lane, sg, shm);
 +  }
-+"""
-+
+ """
+ 
 +_DT = {mx.float32: 0, mx.float16: 1, mx.bfloat16: 2}
 +_VEC_BYTES = 16
 +_TMAX = 1024
@@ -309,7 +310,7 @@
  
  
  @mx.compile
-@@ -107,6 +254,54 @@
+@@ -107,6 +253,54 @@ def _attn_res_combine_reference(raw, inv_rms, partial_sum, w_eff, eps):
      return out.astype(partial_sum.dtype)
  
  
@@ -364,7 +365,7 @@
  def attn_res_combine(
      raw: mx.array,
      inv_rms: mx.array,
-@@ -115,26 +310,27 @@
+@@ -115,26 +309,27 @@ def attn_res_combine(
      eps: float,
      use_kernel: bool = True,
  ) -> mx.array:
