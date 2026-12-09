@@ -25,6 +25,8 @@ outputs/
 profile/*.gputrace/
 .mlx-kda-cache/
 .worktrees/
+.local-launch/
+launch/
 
 # macOS / Editor
 .DS_Store

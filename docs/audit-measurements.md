@@ -1,6 +1,6 @@
-# Neon audit measurements
+# Cross-model audit measurements
 
-Some numbers in the README, the figures and the launch posts are not rows in an `examples/*/benchmark.csv`. They come from the independent Gemini 4 Neon audits that had to pass before each branch merged. This page records them in one place so every number in `launch/` and `assets/` has a source inside the repo.
+Some numbers in the README and figures are not rows in an `examples/*/benchmark.csv`. They come from the independent Gemini 4 Neon audits that gated each branch before it merged. This page records them in one place so every number in `README.md` and `assets/` traces to a file inside the repository.
 
 All runs: Apple M4 Max (32-core GPU, 36 GB, `applegpu_g16s`), MLX 0.32.5, mlx-lm 0.32.2, battery power in low power mode, December 8, 2026, inside `gpu_benchmark_lock()`. Warm reuses the same inputs. Cold rotates through distinct buffers of at least 192 MiB unless a row says otherwise. Times are microseconds per call (min over rounds).
 
@@ -14,7 +14,7 @@ All runs: Apple M4 Max (32-core GPU, 36 GB, `applegpu_g16s`), MLX 0.32.5, mlx-lm
 | Empty dispatch, `MTLCounterSampleBuffer` timestamps (1 ns period) | 2.54 us |
 | CPU round trip | 122.56 us |
 
-The empty-dispatch figure moves with GPU clocks. Two reruns while writing this page printed 2.50 us (median of 200) and 6.25 us, so read it as a floor, and measure your own machine with the same command.
+The empty-dispatch figure moves with GPU clocks. Two reruns printed 2.50 us (median of 200) and 6.25 us, so read it as a floor and measure your own machine with the same command.
 
 Sum kernel, same input every call (warm) against a rotating ring (cold):
 
@@ -38,7 +38,7 @@ Equal-`k` interleaved runs against `mlx_lm.models.gated_delta.gated_delta_kernel
 | `holdout_dv100_odd` | 7.46 -> 6.42 | 1.16x | 9.17 -> 8.33 | 1.10x |
 | `holdout_dk256_gqa8` | 28.03 -> 16.54 | 1.69x | 26.90 -> 17.36 | 1.55x |
 
-These are lower than the sweep in `examples/gated_delta_kda/benchmark.csv` on most rows (3.05x / 2.14x on `prefill_t256`). The README and the launch posts quote this lower set. The sweep has `holdout_dv100_odd` at 0.97x cold, and the PR description reports that row.
+These are lower than the sweep in `examples/gated_delta_kda/benchmark.csv` on most rows (3.05x / 2.14x on `prefill_t256`). The README quotes this lower set. The sweep has `holdout_dv100_odd` at 0.97x cold.
 
 Numerics against a NumPy FP64 oracle, `T=256`, bf16: output error 2.40e-4 and final-state error 1.04e-7 (stock: 2.40e-4 and 1.41e-7). Before the fix, a `float32` `beta` was cast to bf16 and the `T=64` final-state error was 1.59e-3 against 1.31e-7 for stock.
 
