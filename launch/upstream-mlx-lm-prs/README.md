@@ -2,7 +2,7 @@
 
 This folder holds four pull request descriptions for `ml-explore/mlx-lm`, one per kernel. Each description is ready to paste. File all four before the launch post, because reply 4 in `launch/x-launch-kit.md` links their numbers.
 
-The patches live next to the examples in this repo. They were cut against mlx-lm `main` at `3c5fda5` and apply with `patch -p1 --fuzz=0`.
+The patches live next to the examples in this repo. They were cut against mlx-lm `0.32.2` (`gated_delta`, `qwen3_5`) and `main` at `3c5fda5` (`deepseek_v41`, `kimi_k3`), and apply with `patch -p1 --fuzz=0`.
 
 ## The four pull requests
 
@@ -48,7 +48,7 @@ Use one branch per pull request, each started from `main`:
 | 3 | `kimi-k3-attn-res-single-pass` | `../mlx-kda/examples/kimi_k3_attn_res/upstream_mlx_lm.patch` |
 | 4 | `qwen35-fused-gdn` | `../mlx-kda/examples/qwen35_fast_1_9b/upstream_mlx_lm.patch` |
 
-If the dry run fails, `main` has moved since `3c5fda5`. Rebase the patch by hand and re-run the tests. Do not raise the fuzz value to force it through.
+If the dry run fails, `main` has moved since those baselines. Rebase the patch by hand and re-run the tests. Do not raise the fuzz value to force it through.
 
 ### Extra step for the Qwen3.5 patch
 

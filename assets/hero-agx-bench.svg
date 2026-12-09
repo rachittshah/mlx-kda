@@ -257,8 +257,8 @@
 <text x="928" y="430" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a3a3a3" text-anchor="start" font-variant-numeric="tabular-nums">1.51x cold, K16 N128 D7168</text>
 <rect x="48" y="492" width="357" height="92" rx="12" fill="#161616" stroke="#262626" stroke-width="1"/>
 <text x="66" y="518" font-family="'SF Mono', SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#6e6e6e" text-anchor="start" letter-spacing="1.2" font-variant-numeric="tabular-nums">PROBE</text>
-<text x="66" y="544" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e6e6e6" text-anchor="start">_metal_ext.mm, no Xcode</text>
-<text x="66" y="566" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a3a3a3" text-anchor="start" font-variant-numeric="tabular-nums">MTLCounterSampleBuffer: 2.50 us dispatch floor</text>
+<text x="66" y="544" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e6e6e6" text-anchor="start">_metal_ext.mm without Xcode</text>
+<text x="66" y="566" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a3a3a3" text-anchor="start" font-variant-numeric="tabular-nums">GPU 2.50 us / counter 2.54 us floor</text>
 <rect x="421" y="492" width="357" height="92" rx="12" fill="#161616" stroke="#262626" stroke-width="1"/>
 <text x="439" y="518" font-family="'SF Mono', SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#6e6e6e" text-anchor="start" letter-spacing="1.2" font-variant-numeric="tabular-nums">VERIFY</text>
 <circle cx="756" cy="514" r="4" fill="#6be0a0" stroke="none" stroke-width="1"/>

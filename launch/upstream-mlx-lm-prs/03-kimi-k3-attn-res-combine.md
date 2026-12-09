@@ -52,7 +52,7 @@ Decode at `N <= 16` is 1.26x to 1.33x faster than the eager stock call, over the
 
 ## Correctness
 
-- The worst error is 0.388 of tolerance against a float32 CPU oracle. In bfloat16 the absolute error stays at or below 1.55e-2.
+- The worst error is 0.388 of tolerance against a float32 CPU oracle. In bfloat16 the absolute error stays at or below 1.56e-2.
 - The example directory has 70 pytest cases and they pass.
 - All five `mlx-kda verify` gates pass on unseen seeds: accuracy over several seeds and holdout shapes, strided and non-contiguous views, a NaN canary that guards against out-of-bounds writes, special values (zeros, huge values, -inf), and bitwise determinism.
 - The audit caught two bugs before merge. An earlier draft read a bfloat16 `w_eff` through a `reinterpret_cast` to `float4*`, which gave an error of 3.02 and read 2x past the buffer. It also returned NaN when `raw` and `partial_sum` had different dtypes. In this patch `w_eff` is cast to float32 before the kernel runs, and mixed dtypes take the reference path.

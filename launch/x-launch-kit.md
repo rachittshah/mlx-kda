@@ -14,7 +14,7 @@ Pick one variant. Each one stands alone, has no URL and no hashtag, and goes out
 ### Variant 1 (recommended)
 
 ```text
-Kernel design agents (KDA) sped up Kimi Delta Attention (also KDA) on an M4 Max, no Xcode. A second model audited every branch and caught tests hiding a bug.
+Kernel design agents (KDA) sped up Kimi Delta Attention (also KDA) on an M4 Max without Xcode. A second model audited every branch and caught tests hiding a bug.
 
 DeepSeek-V4.1 sinkhorn: 31.26x DRAM-cold
 Vector-gated DeltaNet: 2.9x warm
@@ -91,7 +91,7 @@ Measured with Python `len()` on the exact text inside each block above. X counts
 
 | Post | Python `len()` | Limit | Length as X counts it |
 |---|---:|---:|---:|
-| Lead post, variant 1 | 273 | 280 | 273 |
+| Lead post, variant 1 | 277 | 280 | 277 |
 | Lead post, variant 2 | 255 | 280 | 255 |
 | Lead post, variant 3 | 249 | 280 | 249 |
 | Reply 1 | 275 | 280 | 275 |

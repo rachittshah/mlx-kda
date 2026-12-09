@@ -15,7 +15,7 @@ We used it to speed up four kernels that ship in `ml-explore/mlx-lm` today. Clau
 
 ## Results on one M4 Max
 
-All numbers come from one machine: Apple M4 Max (32-core GPU, 36 GB, `applegpu_g16s`, MLX 0.32.5, mlx-lm 0.32.2), on battery in low power mode, December 8, 2026, with every run inside `gpu_benchmark_lock()`. **Warm** reuses the same input buffers, so they sit in the 36 MB SLC. **Cold** walks a ring of distinct buffers of at least 192 MiB, more than 5x the SLC, so every call reads DRAM. The baseline is always the verbatim `mlx-lm` Metal kernel (main `3c5fda5`), never a Python loop.
+All numbers come from one machine: Apple M4 Max (32-core GPU, 36 GB, `applegpu_g16s`, MLX 0.32.5, mlx-lm 0.32.2), on battery in low power mode, December 8, 2026, with every run inside `gpu_benchmark_lock()`. **Warm** reuses the same input buffers, so they sit in the 36 MB SLC. **Cold** walks a ring of distinct buffers of at least 192 MiB, more than 5x the SLC, so every call reads DRAM. The baseline is always the verbatim `mlx-lm` Metal kernel (`0.32.2` for `gated_delta` and `qwen3_5`; `main` `3c5fda5` for `deepseek_v41` and `kimi_k3`), never a Python loop.
 
 ### A. Frontier `mlx-lm` Metal kernels
 
@@ -49,7 +49,7 @@ The output is bit-identical to stock `mlx-lm`: same logits, same conv and recurr
 ![The SLC cache mirage and five bugs caught before merge](assets/slc-and-sabotage-catches.svg)
 
 1. The 36 MB SLC mirage. A sum kernel over an 8 MiB input reads 273.3 GB/s warm and 128.9 GB/s cold, so a warm-only benchmark overstates it by 2.12x. At 16 MiB the gap is 1.60x, and at 24 MiB it is 1.36x. The first sinkhorn benchmark had this bug in its "cold" path: its ring held 1 MiB and 32 MiB for the two smallest workloads, which still fit in the SLC. The audit forced every cold ring to at least 192 MiB of distinct buffers.
-2. Stock `gated_delta` fights itself for cache banks. Its prefill at `T=256` runs slower warm (517.99 us) than cold (388.66 us). Pipelined calls hit the same `q`, `k` and `g` cache lines 128 times per head and contend for L2 and SLC banks. The new kernel reuses each load across four value rows in registers and stays faster warm than cold.
+2. Stock `gated_delta` fights itself for cache banks. Its prefill at `T=256` runs slower warm (517.99 us) than cold (388.66 us) in `benchmark.csv` (517.11 vs 383.92 us in the audit run). Pipelined calls hit the same `q`, `k` and `g` cache lines 128 times per head and contend for L2 and SLC banks. The new kernel reuses each load across four value rows in registers and stays faster warm than cold.
 3. Gate 4 let a `-inf -> NaN` fast-math kernel through. The first verifier compared only finite reference entries, so a fast-math kernel that returned NaN where the FP32 reference was `-inf` passed. The audit fixed the gate (commit `0a6c108`). The fixed gate then failed the Qwen3.5 kernel on `exp(A_log) = inf` times `softplus(...) = 0`, which is now guarded.
 4. Two dtype bugs were silent. The DeltaNet wrapper cast a `float32` `beta` to `bf16`, which raised final-state error from 1.31e-7 to 1.59e-3, about 12,000x, and the original tests did not catch it. The Kimi-K3 kernel cast `bf16` weights to `float4*`, which gave an error of 3.02 and read up to twice the buffer's size, and it returned NaN when `raw` and `partial_sum` had different dtypes. Both now match upstream.
 5. The 4-bit prefill drifted. Packing the four GDN projections into one quantized matrix changed MLX's tiled `qmm` schedule at prefill. Logits drifted by up to 5.59 and greedy match on 0.8B fell to 46.1%, and the original tests hid it by forcing the unfused path. The fix runs one fused `qmv` at decode (`B*S <= 4`) and zero-copy row slices of the same weight at prefill. All four checkpoints now match stock exactly.
@@ -61,7 +61,7 @@ uv sync
 uv run mlx-kda hardware --overhead
 ```
 
-The second command prints the chip, GPU core count, DRAM peak, SLC size and the empty-dispatch floor measured with `MTLCounterSampleBuffer` timestamps (median 2.50 us on our M4 Max in the audit run). Then try the examples and install the agent skills:
+The second command prints the chip, GPU core count, DRAM peak, SLC size and the empty-dispatch floor measured with `MTLCommandBuffer` GPU timestamps and `MTLCounterSampleBuffer` (median 2.50 us and 2.54 us on our M4 Max in the audit run). Then try the examples and install the agent skills:
 
 ```bash
 uv run mlx-kda verify examples/deepseek_v41_sinkhorn   # five gates, about a second
@@ -69,7 +69,7 @@ uv run mlx-kda profile examples/gated_delta_kda        # warm and cold latency, 
 ./scripts/install_skills.sh                            # link both skills into ~/.claude/skills and ~/.agents/skills
 ```
 
-No Mac? Open the [Colab notebook](https://colab.research.google.com/github/rachittshah/mlx-kda/blob/main/notebooks/mlx_kda_colab_demo.ipynb). It installs `mlx[cuda12]` or `mlx[cpu]`, runs the verifier against the FP32 references, and reads the recorded M4 Max benchmark tables. Metal kernels and the native profiler need Apple Silicon and are skipped on Linux.
+If you do not have a Mac, open the [Colab notebook](https://colab.research.google.com/github/rachittshah/mlx-kda/blob/main/notebooks/mlx_kda_colab_demo.ipynb). It installs `mlx[cuda12]` or `mlx[cpu]`, runs the verifier against the FP32 references, and reads the recorded M4 Max benchmark tables. Metal kernels and the native profiler need Apple Silicon and are skipped on Linux.
 
 ## How it works
 

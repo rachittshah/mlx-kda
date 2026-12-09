@@ -61,8 +61,9 @@ NEON = {
         dict(mib=16, warm_us=53.86, warm_gbs=311.5, cold_us=86.24, cold_gbs=194.5, ratio=1.60, ring=176),
         dict(mib=24, warm_us=85.24, warm_gbs=295.2, cold_us=116.22, cold_gbs=216.5, ratio=1.36, ring=192),
     ],
-    # profiler-core Neon audit: `mlx-kda hardware --overhead`, MTLCounterSampleBuffer timestamps
+    # profiler-core Neon audit: `mlx-kda hardware --overhead` (MTLCommandBuffer GPU / MTLCounterSampleBuffer)
     "dispatch_floor_us": 2.50,
+    "counter_floor_us": 2.54,
     "dram_peak_gbs": 410.0,
 }
 
@@ -357,7 +358,7 @@ def build_hero() -> str:
 
     # ---- bottom strip: probe, verifier, audit
     stations = [
-        ("PROBE", "_metal_ext.mm, no Xcode", f"MTLCounterSampleBuffer: {NEON['dispatch_floor_us']:.2f} us dispatch floor"),
+        ("PROBE", "_metal_ext.mm without Xcode", f"GPU {NEON['dispatch_floor_us']:.2f} us / counter {NEON['counter_floor_us']:.2f} us floor"),
         ("VERIFY", "5 gates on every candidate", "accuracy, strided, canary, -inf, determinism"),
         ("AUDIT", "Gemini 4 Neon cross-model review", "real bugs caught in 5 of 5 branches"),
     ]
